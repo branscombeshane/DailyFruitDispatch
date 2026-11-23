@@ -2376,3 +2376,25 @@ Fixes:
   that had drifted is still healed by `reconcileOrderCheckStatus_` on opening.
 - **Today's trip list** (`todaysSessionIdSet_`) is kept between requests for
   10 minutes; any TruckSessions write drops it.
+
+## Trucks board: "has it changed?" check (build-2026-11-23-02)
+
+Every tablet polls the board every 15 s, and the board's cached copy lives
+10 s, so most polls rebuilt a board nothing had changed (23 Nov: 610 board
+requests, 7.2 s average, ~73 minutes of server time in one morning).
+
+- **Server** (`getTruckAssignmentBoard(sinceVersion)`, `truckBoardVersion_`):
+  the board's version = today + Dispatch's board change counter
+  (`truckBoardGen`, bumped by `invalidateTruckBoard_` on every board-changing
+  action, the Sage amendment sync and the Zoho tray pull) + a fingerprint of
+  today's Packing orders (new Sage orders, Production progress, hidden
+  customers), taken from the 45 s Packing copy. A poll sending the version it
+  already has gets `{ unchanged: true }` with no sheet reads. A cached board is
+  only reused if it was built for the current version.
+- **Tablet:** polls send their version; "unchanged" keeps the board on screen.
+  A full board is still fetched at least once a minute
+  (`BOARD_FULL_REFRESH_MS`), on first open and on waking. Pages without this
+  code get the full board as before.
+- **Freshness:** Dispatch changes show on the next poll as before; Packing
+  changes within ~45 s (the Packing copy's life); anything that changes
+  without bumping the version (e.g. a hand edit in the sheet) within a minute.

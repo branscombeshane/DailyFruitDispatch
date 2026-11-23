@@ -1402,7 +1402,7 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-11-21-02';
+  var BUILD_VERSION = 'build-2026-11-23-02';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -2629,9 +2629,16 @@
     startBoardPolling();
   }
 
+  // "Has the board changed?" (build-2026-11-23-02): polls send the version
+  // they have and get { unchanged: true } when nothing moved; a full board
+  // is still fetched at least once a minute (BOARD_FULL_REFRESH_MS).
+  var boardLastFullAt = 0;
+  var BOARD_FULL_REFRESH_MS = 60000;
+
   function loadTruckBoard() {
     callApi('getTruckAssignmentBoard', []).then(function (data) {
       boardData = data;
+      boardLastFullAt = Date.now();
       renderTruckBoard();
     }).catch(showFatalError);
   }
@@ -2689,9 +2696,12 @@
     // (2026-09-16). loadTruckBoard's own initial/explicit load (opening
     // the screen) is NOT silent - that one really is a "loading" moment
     // worth showing.
-    callApi('getTruckAssignmentBoard', [], { silent: true }).then(function (data) {
+    var since = (boardData && boardData.boardVersion && Date.now() - boardLastFullAt < BOARD_FULL_REFRESH_MS) ? boardData.boardVersion : '';
+    callApi('getTruckAssignmentBoard', since ? [since] : [], { silent: true }).then(function (data) {
       if (boardDrag || Object.keys(savingOrderIds).length > 0) return;
+      if (data && data.unchanged) return; // nothing moved: keep what's on screen
       boardData = data;
+      boardLastFullAt = Date.now();
       renderTruckBoard();
     }).catch(function () { /* quietly try again on the next tick */ });
   }

@@ -2358,3 +2358,21 @@ late-reason prompt.
   entries carry `lateCutoffMinutes`.
 - Mondays still run late (8-9 trucks after 07:00 each Monday) - a volume
   issue, not a wrong target, so Monday stays on the weekday time.
+
+## Monday speed log (23 Nov 2026) and tick fixes (build-2026-11-23-01, server only)
+
+First busy Monday after the fixes: 4,550 requests recorded 02:40-08:20, peak
+~39 a minute at 07:00, 1,592 item ticks. Averages vs Thursday 20 Nov's rush:
+open order 12.3 -> 5.6 s, board 10.1 -> 7.2, order list 8.2 -> 5.8, search
+7.3 -> 4.0, allocate 4.2 -> 2.6, tick 4.4 -> 3.7. The small-tab cache works
+(Settings read 13 times in the 400 slowest requests).
+
+Fixes:
+- **A tick that doesn't change its order's status** (line 2 of 5 ticked, the
+  order stays In Progress) no longer reads/writes OrderChecks and no longer
+  throws away the cached Trucks board (`REQ_MEMO_.boardUnchanged`; the board
+  shows only order status). The tick that changes the status (first line, or
+  the last one completing it) still saves it and refreshes the board. A status
+  that had drifted is still healed by `reconcileOrderCheckStatus_` on opening.
+- **Today's trip list** (`todaysSessionIdSet_`) is kept between requests for
+  10 minutes; any TruckSessions write drops it.

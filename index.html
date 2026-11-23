@@ -1402,7 +1402,7 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-11-23-02';
+  var BUILD_VERSION = 'build-2026-11-23-03';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -1905,7 +1905,7 @@
       var badgeClass = r.status === 'Complete' ? 'badge-complete' : (r.status === 'In Progress' ? 'badge-progress' : 'badge-pending');
       var dispatchStatus;
       if (r.truckStatus === 'Dispatched') {
-        dispatchStatus = 'Dispatched' + (r.dispatchedAt ? ' at ' + escapeHtml(new Date(r.dispatchedAt).toLocaleString()) : '');
+        dispatchStatus = 'Dispatched' + (r.dispatchedAt ? ' at ' + escapeHtml(formatDateTime_(r.dispatchedAt)) : '');
       } else if (r.truckStatus === 'In Progress') {
         dispatchStatus = 'Still being checked - not dispatched yet';
       } else {
@@ -1929,7 +1929,7 @@
           field('Truck', truckText) +
           field('Driver', driverText) +
           field('Dispatch status', dispatchStatus) +
-          (r.deliveredAt ? field('Delivered', escapeHtml(new Date(r.deliveredAt).toLocaleString())) : '') +
+          (r.deliveredAt ? field('Delivered', escapeHtml(formatDateTime_(r.deliveredAt))) : '') +
           field('Date', escapeHtml(r.date)) +
         '</div>' +
       '</div>';
@@ -5181,7 +5181,7 @@
       var badgeClass = r.status === 'Complete' ? 'badge-complete' : (r.status === 'In Progress' ? 'badge-progress' : 'badge-pending');
       var truckLine;
       if (r.truckStatus === 'Dispatched') {
-        truckLine = 'Dispatched' + (r.dispatchedAt ? ' at ' + new Date(r.dispatchedAt).toLocaleString() : '');
+        truckLine = 'Dispatched' + (r.dispatchedAt ? ' at ' + formatDateTime_(r.dispatchedAt) : '');
       } else if (r.truckStatus === 'In Progress') {
         truckLine = 'Truck still in progress - not dispatched yet';
       } else {
@@ -6186,8 +6186,21 @@
     return escapeHtml(jsLiteral);
   }
 
+  // Always 24-hour "17:47", whatever the device's region uses (build-2026-11-23-03, Shane).
   function formatTime(iso) {
-    try { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
+    try {
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+    } catch (e) { return ''; }
+  }
+
+  // Date and 24-hour time, e.g. "20 Nov 2026 17:47".
+  function formatDateTime_(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var ymd = d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate();
+    return formatDateForDisplay(ymd) + ' ' + formatTime(iso);
   }
 
   function showFatalError(err) {

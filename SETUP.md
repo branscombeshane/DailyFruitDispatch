@@ -2398,3 +2398,10 @@ requests, 7.2 s average, ~73 minutes of server time in one morning).
 - **Freshness:** Dispatch changes show on the next poll as before; Packing
   changes within ~45 s (the Packing copy's life); anything that changes
   without bumping the version (e.g. a hand edit in the sheet) within a minute.
+
+## 24-hour times (build-2026-11-23-03)
+
+Every time in the app is shown as 24-hour "17:47", whatever the device's
+region setting (`formatTime` used `toLocaleTimeString`, which gave "05:47 PM"
+on some devices). The order search's dispatched/delivered date-times use the
+new `formatDateTime_` ("20 Nov 17:47"). Front end only.

@@ -1473,7 +1473,7 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-11-26-04';
+  var BUILD_VERSION = 'build-2026-11-26-06';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -5501,7 +5501,7 @@
       }
       var sidAttr = jsStrAttr_(t.sessionId);
       var dayLabel = t.routeWeekday ? ' (' + t.routeWeekday + 's)' : '';
-      var reorderBar = !(state.role === 'Admin' && routeList.length > 1) ? '' : editing
+      var reorderBar = !((state.role === 'Admin' || (cpt && state.role === 'Cape Town Manager')) && routeList.length > 1) ? '' : editing
         ? '<div class="hint" style="margin:6px 0;">Use ▲ ▼ to put the stops in driving order. Saved for ' + escapeHtml(t.truckName) + ' on ' + escapeHtml(t.routeWeekday || 'this day') + 's only.</div>' +
           '<div style="display:flex; gap:8px; margin:6px 0;"><button class="btn btn-primary" style="flex:1;" onclick="saveLiveStopOrder(' + sidAttr + ')">Save order</button>' +
           '<button class="btn btn-secondary" style="flex:1;" onclick="cancelLiveReorder(' + sidAttr + ')">Cancel</button></div>'
@@ -5643,14 +5643,63 @@
       unl.map(function (u) { return '<div class="dash-order-row"><div><div>' + escapeHtml(customerParts_(u.customer).name) + '</div><div class="hint">' + escapeHtml(u.products || '') + '</div></div><span class="hint">' + escapeHtml(u.vehicle) + '</span></div>'; }).join('') + '</div>';
     var waiting = (cptFilter === 'all' || cptFilter === 'waiting') ? (d.waiting || []) : [];
     var waitingHtml = !waiting.length ? '' :
-      '<div class="card"><h3 style="margin-top:0;">No driver yet</h3><p class="hint" style="margin-top:0;">These trucks have tray deliveries today but no driver has picked them.</p>' +
-      waiting.map(function (w) { return '<div class="dash-order-row"><div><strong>' + escapeHtml(w.truckName) + '</strong></div><span class="badge badge-pending">' + w.stops + ' deliver' + (w.stops === 1 ? 'y' : 'ies') + '</span></div>'; }).join('') + '</div>';
+      '<div class="card"><h3 style="margin-top:0;">No driver yet</h3><p class="hint" style="margin-top:0;">These trucks have tray deliveries today but no driver has picked them. Tap a truck to see its deliveries.</p>' +
+      waiting.map(renderCptWaiting_).join('') + '</div>';
     cptRendering_ = true;
     try { renderLiveDeliveries(); } finally { cptRendering_ = false; }
     var liveEl = document.getElementById('cpt-live');
     var shown = trips.filter(cptTripShown_).length;
     liveEl.innerHTML = waitingHtml + (shown ? '<div class="card">' + liveEl.innerHTML + '</div>'
       : (!waiting.length ? '<div class="card"><div class="empty">' + (cptFilter === 'all' ? 'No driver has picked a truck yet today.' : 'No trucks in this group.') + '</div></div>' : ''));
+  }
+
+  // A truck nobody has picked yet (build-2026-11-26-05): its deliveries in
+  // route order, and the stop order can be set before the driver leaves.
+  var cptWaitOpen = {}, cptWaitReorder = {};
+  function toggleCptWaiting(truckId) { cptWaitOpen[truckId] = !cptWaitOpen[truckId]; renderCptLive(); }
+  function findCptWaiting_(truckId) { return ((cptData && cptData.waiting) || []).filter(function (w) { return w.truckId === truckId; })[0]; }
+  function startCptWaitReorder(truckId) { var w = findCptWaiting_(truckId); if (w && w.routeStops) { cptWaitReorder[truckId] = w.routeStops.map(function (st) { return st.key; }); renderCptLive(); } }
+  function cancelCptWaitReorder(truckId) { delete cptWaitReorder[truckId]; renderCptLive(); }
+  function moveCptWaitStop(truckId, i, dir) {
+    var list = cptWaitReorder[truckId], j = i + dir;
+    if (!list || j < 0 || j >= list.length) return;
+    var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+    renderCptLive();
+  }
+  function saveCptWaitOrder(truckId) {
+    var keys = cptWaitReorder[truckId];
+    if (!keys) return;
+    callApi('cptSetTruckStopOrder', [truckId, keys]).then(function () { delete cptWaitReorder[truckId]; loadCptTab(); }).catch(function (err) {
+      alert(err && /Unknown action/.test(err.message || '') ? 'Needs the latest Code.gs to be deployed first.' : ((err && err.message) || String(err)));
+    });
+  }
+  function renderCptWaiting_(w) {
+    var tid = jsStrAttr_(w.truckId), open = !!cptWaitOpen[w.truckId];
+    var head = '<div class="dash-order-row" style="cursor:pointer;" onclick="toggleCptWaiting(' + tid + ')"><div><strong>' + escapeHtml(w.truckName) + '</strong></div>' +
+      '<span><span class="badge badge-pending">' + w.stops + ' deliver' + (w.stops === 1 ? 'y' : 'ies') + '</span> <span class="hint">' + (open ? '▲' : '▼') + '</span></span></div>';
+    if (!open || !w.routeStops) return head;
+    var editing = cptWaitReorder[w.truckId];
+    var list = w.routeStops;
+    if (editing) {
+      var byKey = {};
+      list.forEach(function (st) { byKey[st.key] = st; });
+      list = editing.map(function (k) { return byKey[k]; }).filter(Boolean);
+    }
+    var bar = list.length < 2 ? '' : editing
+      ? '<div class="hint" style="margin:6px 0;">Use ▲ ▼ to put the stops in driving order. Saved for ' + escapeHtml(w.truckName) + ' on ' + escapeHtml(w.routeWeekday || 'this day') + 's only.</div>' +
+        '<div style="display:flex; gap:8px; margin:6px 0;"><button class="btn btn-primary" style="flex:1;" onclick="saveCptWaitOrder(' + tid + ')">Save order</button>' +
+        '<button class="btn btn-secondary" style="flex:1;" onclick="cancelCptWaitReorder(' + tid + ')">Cancel</button></div>'
+      : '<button class="btn btn-secondary" style="margin:6px 0;" onclick="startCptWaitReorder(' + tid + ')">Change order</button>';
+    var unknown = list.length - (w.routeKnown || 0);
+    return head + '<div class="live-trip-body" style="padding:0 0 10px 12px;">' +
+      '<div style="font-weight:600; margin-top:4px;">Stops in route order (' + escapeHtml(w.routeWeekday || '') + 's)</div>' +
+      (unknown > 0 && !editing ? '<div class="hint">' + unknown + ' not learned yet - listed last, in name order.</div>' : '') + bar +
+      list.map(function (st, i) {
+        var cp = customerParts_(st.customer);
+        return '<div class="dash-order-row"><div>' + escapeHtml((i + 1) + '. ' + cp.name) + (st.detail ? '<div class="hint">' + escapeHtml(st.detail) + '</div>' : '') + '</div>' +
+          (editing ? '<div class="reorder-btns"><button ' + (i === 0 ? 'disabled' : '') + ' onclick="moveCptWaitStop(' + tid + ', ' + i + ', -1)">▲</button>' +
+            '<button ' + (i === list.length - 1 ? 'disabled' : '') + ' onclick="moveCptWaitStop(' + tid + ', ' + i + ', 1)">▼</button></div>' : '') + '</div>';
+      }).join('') + '</div>';
   }
 
   function cptVehicleOptions_(selected) {

@@ -2479,3 +2479,15 @@ Cape Town > Trucks > **Add a truck for every Zoho vehicle**
 Zoho app that no truck is linked to yet, named "CPT <vehicle no> (<area>)" and
 linked to it. Run again after Cape Town adds a vehicle; existing trucks are
 never changed. Driver names in the Zoho vehicle name are left out (they change).
+
+## Cape Town Manager sets stop order (build-2026-11-26-05/06)
+
+- **Change order** on a Cape Town trip (Cape Town screen > Trucks today) is
+  open to the Cape Town Manager as well as Admin. The server
+  (`adminSetStopOrder`) refuses a Cape Town Manager on a Johannesburg trip;
+  Dispatch Managers still can't reorder.
+- Trucks under **No driver yet** open to show their deliveries in route order,
+  and the order can be set there before any driver has picked the truck
+  (`cptSetTruckStopOrder(truckId, keys)`, saved for today's weekday, same
+  store as the learned order). The driver who then picks the truck gets that
+  order.

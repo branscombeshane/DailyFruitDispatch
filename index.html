@@ -1472,7 +1472,7 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-11-26-01';
+  var BUILD_VERSION = 'build-2026-11-26-02';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -5195,10 +5195,17 @@
 
   function loadDrivers() {
     callApi('getDriverSyncSettings', [], { silent: true }).then(renderDriverSyncStatus).catch(function () { renderDriverSyncStatus(null); });
-    callApi('listDrivers', [false]).then(function (drivers) {
-      document.getElementById('drivers-table').innerHTML =
-        '<tr><th>Name</th><th>Login</th><th>Contact</th><th title="Lets this driver sign in to the app">App PIN</th><th>Active</th><th></th></tr>' +
-        drivers.map(function (d) {
+    // Johannesburg and Cape Town listed apart (build-2026-11-26-02).
+    callApi('listDrivers', [false, 'all']).then(function (drivers) {
+      var head = '<tr><th>Name</th><th>Login</th><th>Contact</th><th title="Lets this driver sign in to the app">App PIN</th><th>Active</th><th></th></tr>';
+      var section = function (title, list) {
+        return '<tr><td colspan="6" style="padding-top:18px;"><h3 style="margin:0;">' + escapeHtml(title) + ' (' + list.length + ')</h3></td></tr>' +
+          (list.length ? head + list.map(driverRow).join('') : '<tr><td colspan="6" class="hint">None.</td></tr>');
+      };
+      var cpt = drivers.filter(function (d) { return d.Branch === 'Cpt'; });
+      var jhb = drivers.filter(function (d) { return d.Branch !== 'Cpt'; });
+      document.getElementById('drivers-table').innerHTML = section('Johannesburg', jhb) + section('Cape Town', cpt);
+      function driverRow(d) {
           var synced = d.Source === 'Financials';
           return '<tr>' +
             '<td><input type="text" style="' + TRUCK_FIELD_STYLE + '" value="' + escapeHtml(d.Name) + '" onchange="updateDriverField(\'' + d.ID + '\', \'Name\', this.value)"></td>' +
@@ -5213,7 +5220,7 @@
             ' onchange="updateDriverField(\'' + d.ID + '\', \'Active\', this.checked)"> Active</label></td>' +
             '<td><button class="btn btn-danger" onclick="deleteDriverUi(\'' + d.ID + '\', ' + jsStrAttr_(d.Name) + ')">Delete</button></td>' +
             '</tr>';
-        }).join('');
+      }
     }).catch(showFatalError);
   }
 

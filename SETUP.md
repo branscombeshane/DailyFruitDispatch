@@ -2456,3 +2456,9 @@ never gives a Cape Town login anything from Johannesburg.
   `getLiveDeliveries`, `listOpenDriverReports`, `listDriverReportsForDate`,
   `getTrayRoster` take a branch, which only Admin may choose; a Cape Town
   Manager always gets Cape Town, everyone else Johannesburg.
+
+## Drivers listed per branch (build-2026-11-26-02)
+
+Admin > Settings > Drivers shows Johannesburg and Cape Town drivers in two
+separate lists (`listDrivers(activeOnly, 'all')`, Admin only). Everyone else
+(the checkers' driver dropdowns on a trip) gets Johannesburg drivers only.

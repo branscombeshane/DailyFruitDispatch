@@ -1140,6 +1140,7 @@
           <p class="hint" style="margin-top:0;">Link each truck to its vehicle in the Cape Town Zoho app - the tray deliveries assigned to that vehicle show on the truck. Drivers pick their truck when they sign in.</p>
           <div id="cpt-zoho-status" class="hint" style="margin-bottom:8px;"></div>
           <button class="btn btn-secondary" onclick="cptRefreshZoho()">Refresh from Zoho</button>
+          <button class="btn btn-secondary" onclick="cptAddTrucksForVehicles()">Add a truck for every Zoho vehicle</button>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Add truck</h3>
@@ -1472,7 +1473,7 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-11-26-02';
+  var BUILD_VERSION = 'build-2026-11-26-04';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -5704,6 +5705,15 @@
     var t = cptSettings.trucks[i];
     if (!confirm('Delete ' + t.name + '?')) return;
     callApi('cptDeleteTruck', [t.id]).then(function () { loadCptTab(); }).catch(function (err) { alert((err && err.message) || String(err)); });
+  }
+  // One truck per Zoho vehicle not linked yet (build-2026-11-26-04).
+  function cptAddTrucksForVehicles() {
+    callApi('cptAddTrucksForVehicles', []).then(function (r) {
+      alert(r.added.length ? 'Added ' + r.added.length + ' truck(s): ' + r.added.join(', ') : 'Every Zoho vehicle already has a truck.');
+      loadCptTab();
+    }).catch(function (err) {
+      alert(err && /Unknown action/.test(err.message || '') ? 'Needs the latest Code.gs to be deployed first.' : ((err && err.message) || String(err)));
+    });
   }
   function cptRefreshZoho() {
     callApi('cptRefreshTrays', []).then(function () { loadCptTab(); }).catch(function (err) { alert((err && err.message) || String(err)); });

@@ -2471,3 +2471,11 @@ digits, so they're padded with 0s to 4 (`syncPin_`: employee 2 signs in with
 number; a PIN anyone changed is left alone. Johannesburg is unchanged. This is
 not a strong PIN (anyone who knows the employee number knows it): drivers
 should get their own.
+
+## Cape Town: a truck for every Zoho vehicle (build-2026-11-26-04)
+
+Cape Town > Trucks > **Add a truck for every Zoho vehicle**
+(`cptAddTrucksForVehicles`): one Cape Town truck per vehicle in the Cape Town
+Zoho app that no truck is linked to yet, named "CPT <vehicle no> (<area>)" and
+linked to it. Run again after Cape Town adds a vehicle; existing trucks are
+never changed. Driver names in the Zoho vehicle name are left out (they change).

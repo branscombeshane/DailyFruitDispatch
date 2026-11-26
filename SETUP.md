@@ -2491,3 +2491,12 @@ never changed. Driver names in the Zoho vehicle name are left out (they change).
   (`cptSetTruckStopOrder(truckId, keys)`, saved for today's weekday, same
   store as the learned order). The driver who then picks the truck gets that
   order.
+
+## Several orders for one customer on a route (build-2026-11-26-07, front end only)
+
+Stops are keyed by customer (that's how the route is learned), so a customer
+with several orders at one address (e.g. Bidvest, one order per tray size)
+shares one key. Fixed: the driver's **Next** label is on the first undelivered
+stop only (it was on every stop of that customer), and **Change order** shows
+such a customer once, as "N deliveries" (it showed one of the orders repeated
+and hid the others). Johannesburg had the same issue.

@@ -1473,7 +1473,7 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-11-26-06';
+  var BUILD_VERSION = 'build-2026-11-26-07';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -2277,8 +2277,9 @@
     var editing = false;
     var list = t.routeStops;
     var deliveredCount = list.filter(function (st) { return st.deliveredAt; }).length;
-    var nextKey = null;
-    list.some(function (st) { if (!st.deliveredAt) { nextKey = st.key; return true; } return false; });
+    // First undelivered stop by position: several orders for one customer share a key (build-2026-11-26-07).
+    var nextIdx = -1;
+    list.some(function (st, i) { if (!st.deliveredAt) { nextIdx = i; return true; } return false; });
     var cptTrip = driverData && driverData.branch === 'Cpt';
     var statusLine = t.status === 'Dispatched' ? (cptTrip ? 'Left ' : 'Dispatched ') + formatTime(t.dispatchedAt)
       : cptTrip ? 'Not left yet - tap Start route when you drive out' : 'Still being loaded - not dispatched yet';
@@ -2292,7 +2293,7 @@
       if (!driverStopMatches_(st, query)) return '';
       var done = !!st.deliveredAt;
       var cp = customerParts_(st.customer);
-      var isNext = !editing && st.key === nextKey;
+      var isNext = !editing && i === nextIdx;
       var sid = jsStrAttr_(t.sessionId), id = jsStrAttr_(st.id);
       var actions;
       if (st.kind === 'tray') {
@@ -5444,10 +5445,27 @@
   function findLiveTrip_(sessionId) {
     return ((liveData && liveData.trips) || []).filter(function (t) { return t.sessionId === sessionId; })[0];
   }
+  // Reordering works per customer (that's how the route is learned), so a
+  // customer with several orders at one address is one line in the editor
+  // (build-2026-11-26-07: they used to show as one stop repeated, the rest hidden).
+  function uniqueStopKeys_(stops) {
+    var seen = {}, out = [];
+    (stops || []).forEach(function (st) { if (!seen[st.key]) { seen[st.key] = true; out.push(st.key); } });
+    return out;
+  }
+  function reorderGroups_(stops, keys) {
+    var byKey = {};
+    (stops || []).forEach(function (st) { (byKey[st.key] = byKey[st.key] || []).push(st); });
+    return keys.filter(function (k) { return byKey[k]; }).map(function (k) {
+      var g = byKey[k], st = g[0];
+      return { key: k, customer: st.customer, kind: st.kind, detail: g.length > 1 ? g.length + ' deliveries' : st.detail };
+    });
+  }
+
   function startLiveReorder(sessionId) {
     var t = findLiveTrip_(sessionId);
     if (!t || !t.routeStops) return;
-    liveReorder[sessionId] = t.routeStops.map(function (st) { return st.key; });
+    liveReorder[sessionId] = uniqueStopKeys_(t.routeStops);
     renderLiveDeliveries();
   }
   function cancelLiveReorder(sessionId) { delete liveReorder[sessionId]; renderLiveDeliveries(); }
@@ -5494,11 +5512,7 @@
       var open = !!liveExpanded[t.sessionId];
       var editing = liveReorder[t.sessionId];
       var routeList = t.routeStops || [];
-      if (editing) {
-        var byKey = {};
-        routeList.forEach(function (st) { byKey[st.key] = st; });
-        routeList = editing.map(function (k) { return byKey[k]; }).filter(Boolean);
-      }
+      if (editing) routeList = reorderGroups_(routeList, editing);
       var sidAttr = jsStrAttr_(t.sessionId);
       var dayLabel = t.routeWeekday ? ' (' + t.routeWeekday + 's)' : '';
       var reorderBar = !((state.role === 'Admin' || (cpt && state.role === 'Cape Town Manager')) && routeList.length > 1) ? '' : editing
@@ -5658,7 +5672,7 @@
   var cptWaitOpen = {}, cptWaitReorder = {};
   function toggleCptWaiting(truckId) { cptWaitOpen[truckId] = !cptWaitOpen[truckId]; renderCptLive(); }
   function findCptWaiting_(truckId) { return ((cptData && cptData.waiting) || []).filter(function (w) { return w.truckId === truckId; })[0]; }
-  function startCptWaitReorder(truckId) { var w = findCptWaiting_(truckId); if (w && w.routeStops) { cptWaitReorder[truckId] = w.routeStops.map(function (st) { return st.key; }); renderCptLive(); } }
+  function startCptWaitReorder(truckId) { var w = findCptWaiting_(truckId); if (w && w.routeStops) { cptWaitReorder[truckId] = uniqueStopKeys_(w.routeStops); renderCptLive(); } }
   function cancelCptWaitReorder(truckId) { delete cptWaitReorder[truckId]; renderCptLive(); }
   function moveCptWaitStop(truckId, i, dir) {
     var list = cptWaitReorder[truckId], j = i + dir;
@@ -5680,11 +5694,7 @@
     if (!open || !w.routeStops) return head;
     var editing = cptWaitReorder[w.truckId];
     var list = w.routeStops;
-    if (editing) {
-      var byKey = {};
-      list.forEach(function (st) { byKey[st.key] = st; });
-      list = editing.map(function (k) { return byKey[k]; }).filter(Boolean);
-    }
+    if (editing) list = reorderGroups_(list, editing);
     var bar = list.length < 2 ? '' : editing
       ? '<div class="hint" style="margin:6px 0;">Use ▲ ▼ to put the stops in driving order. Saved for ' + escapeHtml(w.truckName) + ' on ' + escapeHtml(w.routeWeekday || 'this day') + 's only.</div>' +
         '<div style="display:flex; gap:8px; margin:6px 0;"><button class="btn btn-primary" style="flex:1;" onclick="saveCptWaitOrder(' + tid + ')">Save order</button>' +

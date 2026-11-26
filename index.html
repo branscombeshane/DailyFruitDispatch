@@ -296,6 +296,10 @@
     }
     .topbar .admin-section-btn.active { background: #fff; color: var(--green-dark); border-color: #fff; }
     .topbar .admin-nav-top .admin-section-btn { padding: 8px 14px; font-size: 14px; font-weight: 600; }
+    /* Cape Town Dispatch tabs (build-2026-11-26-01): same look as Dashboard/History. */
+    .topbar #cpt-tabs button { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.4); padding: 8px 14px; font-size: 14px; font-weight: 600; }
+    .topbar #cpt-tabs button.active { background: #fff; color: var(--green-dark); border-color: #fff; }
+    .cpt-pick { display: block; width: 100%; text-align: left; margin: 0 0 8px; padding: 14px 16px; }
     /* The Settings sub-nav sits at the top of the scrollable content,
        right under the topbar's Dashboard/Settings row, slightly indented
        so it visually reads as "inside" Settings rather than a second row
@@ -1094,6 +1098,70 @@
   </div>
 
   <!-- ============================= ADMIN ============================= -->
+  <!-- Cape Town Dispatch (build-2026-11-26-01): Cape Town only delivers fruit
+       trays (Zoho Creator, Cape Town app). Cape Town Manager (and Admin)
+       see only Cape Town trucks, drivers, reports and trays here. -->
+  <div id="screen-cpt" class="screen">
+    <div class="topbar">
+      <div>
+        <div class="title">Cape Town Dispatch</div>
+        <div class="admin-nav admin-nav-top" id="cpt-tabs">
+          <button class="active" data-ctab="live" onclick="showCptTab('live')">Trucks today</button>
+          <button data-ctab="reports" onclick="showCptTab('reports')">Reports<span class="dash-tab-count" id="cpt-tab-count-reports"></span></button>
+          <button data-ctab="trays" onclick="showCptTab('trays')">Trays</button>
+          <button data-ctab="trucks" onclick="showCptTab('trucks')">Trucks</button>
+          <button data-ctab="drivers" onclick="showCptTab('drivers')">Drivers</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button onclick="loadCptTab()">Refresh</button>
+        <button id="cpt-admin-btn" style="display:none;" onclick="enterAdminArea('admin')">Johannesburg</button>
+        <button onclick="showLogin()">Log out</button>
+      </div>
+    </div>
+    <div class="content">
+      <div class="cpt-pane" data-ctab="live">
+        <div class="hint" id="cpt-pulled" style="margin-bottom:8px;"></div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;" id="cpt-tiles"></div>
+        <div id="cpt-unlinked"></div>
+        <div id="cpt-live"></div>
+      </div>
+      <div class="cpt-pane" data-ctab="reports" style="display:none;">
+        <div id="driver-reports-today-cpt"></div>
+        <div class="card" id="cpt-reports-empty" style="display:none;"><div class="empty">No open driver reports.</div></div>
+      </div>
+      <div class="cpt-pane" data-ctab="trays" style="display:none;">
+        <div id="tray-roster-cpt"></div>
+        <div class="card" id="cpt-trays-empty" style="display:none;"><div class="empty">No tray deliveries recorded yet.</div></div>
+      </div>
+      <div class="cpt-pane" data-ctab="trucks" style="display:none;">
+        <div class="card">
+          <h3 style="margin-top:0;">Cape Town trucks</h3>
+          <p class="hint" style="margin-top:0;">Link each truck to its vehicle in the Cape Town Zoho app - the tray deliveries assigned to that vehicle show on the truck. Drivers pick their truck when they sign in.</p>
+          <div id="cpt-zoho-status" class="hint" style="margin-bottom:8px;"></div>
+          <button class="btn btn-secondary" onclick="cptRefreshZoho()">Refresh from Zoho</button>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0;">Add truck</h3>
+          <div class="row-inline">
+            <input type="text" id="cpt-new-truck-name" placeholder="Name (e.g. CPT 1)">
+            <input type="text" id="cpt-new-truck-reg" placeholder="Registration (optional)">
+            <select id="cpt-new-truck-vehicle"></select>
+            <button class="btn btn-primary" onclick="cptAddTruck()">Add</button>
+          </div>
+        </div>
+        <div class="card" id="cpt-trucks"></div>
+      </div>
+      <div class="cpt-pane" data-ctab="drivers" style="display:none;">
+        <div class="card">
+          <h3 style="margin-top:0;">Cape Town drivers</h3>
+          <p class="hint" style="margin-top:0;">Drivers come from the Financials app: active Cape Town employees with the job title Driver. They sign in with the login below and their PIN. To update the list, the owner taps Sync now in Admin &gt; Settings &gt; Drivers.</p>
+          <div id="cpt-drivers"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="screen-admin" class="screen">
     <div class="topbar">
       <div>
@@ -1105,6 +1173,7 @@
       </div>
       <div class="actions">
         <button onclick="goToTrucks()" id="admin-trucks-btn" style="display:none;">Trucks</button>
+        <button onclick="showCpt()" id="admin-cpt-btn" style="display:none;">Cape Town</button>
         <!-- Kept right next to Log out (not next to Dashboard above) so its
              position never shifts regardless of which section is active -
              see the matching board-settings-btn placement on the Trucks
@@ -1274,6 +1343,7 @@
               <option value="Checker">Checker</option>
               <option value="Dispatch Manager">Dispatch Manager</option>
               <option value="Customer Care">Customer Care</option>
+              <option value="Cape Town Manager">Cape Town Manager</option>
               <option value="Admin">Admin</option>
             </select>
             <button class="btn btn-primary" onclick="addUserUi()">Add</button>
@@ -1402,7 +1472,7 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-11-23-03';
+  var BUILD_VERSION = 'build-2026-11-26-01';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -1592,7 +1662,10 @@
     driverTrayCollectInfo: true, driverCollectTrays: true, driverUndoTrayCollection: true,
     // Back at the factory keeps the first time if repeated.
     driverMarkReturned: true,
-    listOpenDriverReports: true, listDriverReportsForDate: true, setDriverReportStatus: true
+    listOpenDriverReports: true, listDriverReportsForDate: true, setDriverReportStatus: true,
+    // Cape Town (build-2026-11-26-01): reads, a pull that replaces the same
+    // rows, and picking the same truck / starting the route again change nothing.
+    cptGetDashboard: true, cptGetSettings: true, cptRefreshTrays: true, driverPickTruck: true, driverStartRoute: true
   };
   // Delays before each automatic retry (~0.8s, then ~2s later) - short
   // enough that a genuinely transient hiccup (see callApiAttempt_'s comment
@@ -1627,7 +1700,7 @@
   // whole sheets, and a 20s cut-off followed by automatic retries only
   // restarts the same slow work - better to wait a little longer once.
   var EXTENDED_TIMEOUT_ACTIONS = { getTruckAssignmentBoard: 45000, sendDriverInvites: 240000, getDriverInviteInfo: 45000, syncDriversFromFinancials: 60000, saveFinancialsSource: 45000, getDashboardForDate: 45000, getOrderFulfillmentOverview: 45000, getLateTruckLeaderboard: 45000,
-    refreshTrayStops: 90000, setItemStatus: 35000, allocateOrderToTruck: 35000, updateSessionTrip: 35000, markTruckDispatched: 35000 };
+    refreshTrayStops: 90000, cptRefreshTrays: 90000, setItemStatus: 35000, allocateOrderToTruck: 35000, updateSessionTrip: 35000, markTruckDispatched: 35000 };
   var DEFAULT_TIMEOUT_MS = 20000;
 
   // opts.silent (default false): skip the global loading overlay entirely
@@ -1793,6 +1866,7 @@
     // whenever they're actually back on the workspace screen.
     if (id !== 'screen-workspace') stopWorkspacePackPolling();
     if (id !== 'screen-admin') stopLivePolling();
+    if (id !== 'screen-cpt') stopCptPolling();
   }
 
   function showLogin() {
@@ -1836,6 +1910,7 @@
       if (res.user.role === 'Customer Care') { showCustomerCare(); return; }
       // Drivers only see their own trips today.
       if (res.user.role === 'Driver') { showDriverHome(res.driverTrips); return; }
+      if (res.user.role === 'Cape Town Manager') { showCpt(); return; }
       goToTrucks();
     }).catch(showFatalError);
   }
@@ -2060,11 +2135,52 @@
     return '<span class="badge ' + (done ? 'badge-complete' : 'badge-pending') + '">' + escapeHtml(r.status + who) + '</span>';
   }
 
+  // ------------------------------------------------------------------
+  // CAPE TOWN DRIVERS (build-2026-11-26-01): no checker puts them on a
+  // truck, so they pick it after signing in; Start route marks the time
+  // they leave (the first delivery does it too); Change truck undoes a
+  // wrong pick.
+  // ------------------------------------------------------------------
+  function renderCptTruckPicker_(list) {
+    if (!list.length) return '<div class="card"><div class="empty">No Cape Town trucks are set up yet. Ask your manager.</div></div>';
+    return '<div class="card"><h3 style="margin-top:0;">Which truck are you on today?</h3>' +
+      '<p class="hint" style="margin-top:0;">Tap your truck. If a colleague is driving with you, they tap the same truck.</p>' +
+      list.map(function (t) {
+        var bits = [t.linked ? t.stops + ' tray deliver' + (t.stops === 1 ? 'y' : 'ies') + ' today' : 'not linked to Zoho yet'];
+        if (t.registration) bits.unshift(t.registration);
+        if (t.drivers) bits.push('on it: ' + t.drivers);
+        return '<button class="btn btn-secondary cpt-pick" onclick="cptPickTruck(' + jsStrAttr_(t.truckId) + ', ' + jsStrAttr_(t.name) + ')">' +
+          '<strong style="font-size:17px;">' + escapeHtml(t.name) + '</strong><div class="hint">' + escapeHtml(bits.join(' · ')) + '</div></button>';
+      }).join('') + '</div>';
+  }
+
+  function cptTripButtons_(t) {
+    if (!(driverData && driverData.branch === 'Cpt')) return '';
+    var sid = jsStrAttr_(t.sessionId);
+    var anyDone = (t.routeStops || []).some(function (st) { return st.deliveredAt; });
+    return '<div style="display:flex; gap:8px; margin:10px 0;">' +
+      (t.status !== 'Dispatched' ? '<button class="btn btn-primary" style="flex:2;" onclick="cptStartRoute(' + sid + ')">Start route</button>' : '') +
+      (t.status !== 'Dispatched' && !anyDone ? '<button class="btn btn-secondary" style="flex:1;" onclick="cptLeaveTruck(' + sid + ', ' + jsStrAttr_(t.truckName) + ')">Change truck</button>' : '') +
+      '</div>';
+  }
+
+  function cptDriverCall_(action, params) {
+    callApi(action, params).then(function (data) { driverData = data; renderDriverTrips(); }).catch(function (err) {
+      if (err && /Unknown action/.test(err.message || '')) { alert('This needs the latest Dispatch update. Ask the office.'); return; }
+      alert((err && err.message) || String(err));
+      loadDriverTrips();
+    });
+  }
+  function cptPickTruck(truckId, name) { if (confirm('You\'re on ' + name + ' today?')) cptDriverCall_('driverPickTruck', [truckId]); }
+  function cptStartRoute(sessionId) { cptDriverCall_('driverStartRoute', [sessionId]); }
+  function cptLeaveTruck(sessionId, name) { if (confirm('Take yourself off ' + name + ' and pick another truck?')) cptDriverCall_('driverLeaveTruck', [sessionId]); }
+
   function renderDriverTrips() {
     var el = document.getElementById('driver-trips');
     var trips = (driverData && driverData.trips) || [];
     if (trips.length === 0) {
-      el.innerHTML = '<div class="card"><div class="empty">You\'re not on any truck yet today. Once the checker adds you as a driver on a trip, tap Refresh.</div></div>';
+      el.innerHTML = driverData && driverData.pickTrucks ? renderCptTruckPicker_(driverData.pickTrucks)
+        : '<div class="card"><div class="empty">You\'re not on any truck yet today. Once the checker adds you as a driver on a trip, tap Refresh.</div></div>';
       return;
     }
     // Several trips today (build-2026-11-19-03): the latest trip first and
@@ -2162,7 +2278,9 @@
     var deliveredCount = list.filter(function (st) { return st.deliveredAt; }).length;
     var nextKey = null;
     list.some(function (st) { if (!st.deliveredAt) { nextKey = st.key; return true; } return false; });
-    var statusLine = t.status === 'Dispatched' ? 'Dispatched ' + formatTime(t.dispatchedAt) : 'Still being loaded - not dispatched yet';
+    var cptTrip = driverData && driverData.branch === 'Cpt';
+    var statusLine = t.status === 'Dispatched' ? (cptTrip ? 'Left ' : 'Dispatched ') + formatTime(t.dispatchedAt)
+      : cptTrip ? 'Not left yet - tap Start route when you drive out' : 'Still being loaded - not dispatched yet';
 
     var query = driverSearchQuery_();
     var matchCount = list.filter(function (st) { return driverStopMatches_(st, query); }).length;
@@ -2216,6 +2334,7 @@
       '<div class="hint">' + escapeHtml(statusLine) + (t.route ? ' &middot; Route: ' + escapeHtml(t.route) : '') + '</div>' +
       '<div class="hint">Drivers: ' + escapeHtml(t.drivers) + '</div>' +
       '<div style="margin:10px 0 4px; font-weight:600;">Stops in route order - ' + deliveredCount + ' of ' + list.length + ' delivered' + (query ? ' · ' + matchCount + ' match' + (matchCount === 1 ? '' : 'es') : '') + '</div>' +
+      cptTripButtons_(t) +
       orderBar + rows +
       returnBlock_(t, list.length - deliveredCount) +
       (!editing ? '<button class="btn btn-danger btn-block" style="margin-top:12px;" onclick="openDriverReport(' + jsStrAttr_(t.sessionId) + ', \'\')">Report road / vehicle incident</button>' : '') +
@@ -4617,6 +4736,7 @@
     // Admin can dispatch trucks too, not just Dispatch Manager, so this
     // button always shows here.
     document.getElementById('admin-trucks-btn').style.display = '';
+    document.getElementById('admin-cpt-btn').style.display = restricted ? 'none' : '';
     // Always land back on the Dashboard on a fresh entry into Admin - it has
     // no date picker of its own any more (always today - see History for
     // past days), so there's nothing left to reset here.
@@ -4750,7 +4870,7 @@
     if (name === 'history') loadHistory();
   }
 
-  var USER_ROLES = ['Checker', 'Dispatch Manager', 'Customer Care', 'Admin'];
+  var USER_ROLES = ['Checker', 'Dispatch Manager', 'Customer Care', 'Cape Town Manager', 'Admin'];
   var TRUCK_FIELD_STYLE = 'width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:#fff;margin-bottom:0;';
 
   function loadUsers() {
@@ -5295,6 +5415,7 @@
   }
 
   function loadLiveDeliveries(silent) {
+    if (cptScreenActive_()) { loadCptTab(silent); return; } // Cape Town screen (after Change order)
     callApi('getLiveDeliveries', [], { silent: !!silent }).then(function (data) {
       liveData = data;
       setDashCount('onRoad', data.trips.filter(function (t) { return t.status === 'Dispatched' && !t.returnedAt && t.deliveredCount < t.stopCount; }).length);
@@ -5341,10 +5462,17 @@
     });
   }
 
+  var cptRendering_ = false;
+  function cptScreenActive_() { var c = document.getElementById('screen-cpt'); return !!(c && c.classList.contains('active')); }
+
   function renderLiveDeliveries() {
-    var el = document.getElementById('live-deliveries');
+    // The Cape Town screen shows the same cards (build-2026-11-26-01).
+    var cpt = cptScreenActive_();
+    if (cpt && !cptRendering_) { renderCptLive(); return; } // keeps the Cape Town tiles and cards around it
+    var el = document.getElementById(cpt ? 'cpt-live' : 'live-deliveries');
     var trips = (liveData && liveData.trips) || [];
-    if (trips.length === 0) { el.innerHTML = '<div class="empty">No trucks out yet today.</div>'; return; }
+    if (cpt) trips = trips.filter(cptTripShown_);
+    if (trips.length === 0) { el.innerHTML = cpt ? '' : '<div class="empty">No trucks out yet today.</div>'; return; }
     var stopRow = function (name, sub, st) {
       return '<div class="dash-order-row"><div><div>' + escapeHtml(name) + '</div>' + (sub ? '<div class="hint">' + escapeHtml(sub) + '</div>' : '') +
         (st.collected ? '<div class="hint">Empty trays collected: ' + escapeHtml(trayCountText_(st.collected, 'none')) + '</div>' : '') + '</div>' +
@@ -5352,7 +5480,7 @@
     };
     el.innerHTML = trips.map(function (t) {
       var pct = t.stopCount ? Math.round(100 * t.deliveredCount / t.stopCount) : 0;
-      var status = t.status !== 'Dispatched' ? 'Still loading'
+      var status = t.status !== 'Dispatched' ? (cpt ? 'Driver signed in, not left yet' : 'Still loading')
         : t.returnedAt ? 'Back at factory ' + formatTime(t.returnedAt) + ' (out ' + formatTime(t.dispatchedAt) + ')'
         : (t.stopCount && t.deliveredCount >= t.stopCount ? 'All delivered' : 'Out since ' + formatTime(t.dispatchedAt));
       var open = !!liveExpanded[t.sessionId];
@@ -5401,6 +5529,189 @@
         '<div class="live-bar"><div style="width:' + pct + '%;"></div></div>' +
         '</div><span class="hint">' + (open ? '▲' : '▼') + '</span></div>' + body + '</div>';
     }).join('');
+  }
+
+  // ------------------------------------------------------------------
+  // CAPE TOWN DISPATCH SCREEN (build-2026-11-26-01)
+  // ------------------------------------------------------------------
+  var cptTab = 'live', cptData = null, cptSettings = null, cptFilter = 'all', cptPollTimer = null;
+
+  function showCpt() {
+    document.getElementById('cpt-admin-btn').style.display = state.role === 'Admin' ? '' : 'none';
+    showScreen('screen-cpt');
+    showCptTab('live');
+  }
+  function stopCptPolling() { if (cptPollTimer) { clearInterval(cptPollTimer); cptPollTimer = null; } }
+
+  function showCptTab(tab) {
+    cptTab = tab;
+    document.querySelectorAll('#cpt-tabs button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-ctab') === tab); });
+    document.querySelectorAll('#screen-cpt .cpt-pane').forEach(function (p) { p.style.display = p.getAttribute('data-ctab') === tab ? '' : 'none'; });
+    stopCptPolling();
+    loadCptTab();
+    if (tab === 'live') cptPollTimer = setInterval(function () { if (!pageHidden_()) loadCptTab(true); }, 60000);
+    window.scrollTo(0, 0);
+  }
+
+  function cptFail_(silent) {
+    return function (err) {
+      if (err && /Unknown action/.test(err.message || '')) { alert('The Cape Town screen needs the latest Code.gs to be deployed.'); return; }
+      if (!silent) showFatalError(err);
+    };
+  }
+
+  function loadCptTab(silent) {
+    var opts = { silent: !!silent };
+    if (cptTab === 'live') {
+      callApi('cptGetDashboard', [], opts).then(function (data) {
+        cptData = data;
+        liveData = { date: data.date, trips: data.trips };
+        renderCptLive();
+      }).catch(cptFail_(silent));
+      callApi('listOpenDriverReports', ['Cpt'], { silent: true }).then(function (list) {
+        document.getElementById('cpt-tab-count-reports').textContent = list.length ? String(list.length) : '';
+      }).catch(function () {});
+    } else if (cptTab === 'reports') {
+      callApi('listOpenDriverReports', ['Cpt'], opts).then(function (list) {
+        renderDriverReports(list, '-cpt');
+        document.getElementById('cpt-reports-empty').style.display = list.length ? 'none' : '';
+        document.getElementById('cpt-tab-count-reports').textContent = list.length ? String(list.length) : '';
+      }).catch(cptFail_(silent));
+    } else if (cptTab === 'trays') {
+      callApi('getTrayRoster', ['Cpt'], opts).then(function (data) {
+        trayRosterData = data;
+        renderTrayRoster();
+        document.getElementById('cpt-trays-empty').style.display = (data.customers || []).length ? 'none' : '';
+      }).catch(cptFail_(silent));
+    } else {
+      callApi('cptGetSettings', [], opts).then(function (data) {
+        cptSettings = data;
+        renderCptTrucks();
+        renderCptDrivers();
+      }).catch(cptFail_(silent));
+    }
+  }
+
+  // Which group a trip is in, for the tiles.
+  function cptTripGroup_(t) {
+    if (t.status !== 'Dispatched') return 'waiting';
+    if (t.returnedAt || (t.stopCount && t.deliveredCount >= t.stopCount)) return 'done';
+    return 'road';
+  }
+  function cptTripShown_(t) {
+    if (cptFilter === 'all') return true;
+    if (cptFilter === 'problems') return t.openReports > 0;
+    return cptTripGroup_(t) === cptFilter;
+  }
+  function setCptFilter(f) { cptFilter = cptFilter === f ? 'all' : f; renderCptLive(); }
+
+  function renderCptLive() {
+    var d = cptData;
+    if (!d) return;
+    var pulledEl = document.getElementById('cpt-pulled');
+    pulledEl.innerHTML = !d.configured
+      ? '<span style="color:var(--red);">The Cape Town Zoho app isn\'t connected yet - no tray deliveries can show. See Trucks.</span>'
+      : d.pulled ? 'Tray deliveries last read from Zoho at ' + escapeHtml(formatTime(d.pulled.at)) + '.' : 'Not read from Zoho yet - tap Refresh from Zoho on the Trucks tab.';
+    var trips = d.trips || [];
+    var count = function (g) { return trips.filter(function (t) { return cptTripGroup_(t) === g; }).length; };
+    var waitingN = count('waiting') + (d.waiting || []).length;
+    var problems = trips.reduce(function (n, t) { return n + (t.openReports || 0); }, 0);
+    var stops = trips.reduce(function (n, t) { return n + t.stopCount; }, 0) + (d.waiting || []).reduce(function (n, w) { return n + w.stops; }, 0);
+    var delivered = trips.reduce(function (n, t) { return n + t.deliveredCount; }, 0);
+    var tile = function (key, value, label, alert) {
+      return '<div class="stat-tile stat-tile-clickable' + (cptFilter === key ? ' stat-tile-selected' : '') + (alert && value ? ' stat-alert' : '') + '" onclick="setCptFilter(\'' + key + '\')">' +
+        '<div class="stat-value">' + value + '</div><div class="stat-label">' + escapeHtml(label) + '</div></div>';
+    };
+    document.getElementById('cpt-tiles').innerHTML =
+      tile('all', delivered + ' / ' + stops, 'tray deliveries done today') +
+      tile('road', count('road'), 'trucks out delivering') +
+      tile('waiting', waitingN, 'trucks not left yet') +
+      tile('done', count('done'), 'trucks finished') +
+      tile('problems', problems, 'open problems', true);
+    var unl = d.unlinked || [];
+    document.getElementById('cpt-unlinked').innerHTML = (!unl.length || (cptFilter !== 'all' && cptFilter !== 'waiting')) ? '' :
+      '<div class="card" style="border-color:var(--red);"><h3 style="margin-top:0;">' + unl.length + ' tray deliver' + (unl.length === 1 ? 'y is' : 'ies are') + ' on no truck</h3>' +
+      '<p class="hint" style="margin-top:0;">Their Zoho vehicle isn\'t linked to a Cape Town truck (Trucks tab), or no vehicle is assigned in Zoho.</p>' +
+      unl.map(function (u) { return '<div class="dash-order-row"><div><div>' + escapeHtml(customerParts_(u.customer).name) + '</div><div class="hint">' + escapeHtml(u.products || '') + '</div></div><span class="hint">' + escapeHtml(u.vehicle) + '</span></div>'; }).join('') + '</div>';
+    var waiting = (cptFilter === 'all' || cptFilter === 'waiting') ? (d.waiting || []) : [];
+    var waitingHtml = !waiting.length ? '' :
+      '<div class="card"><h3 style="margin-top:0;">No driver yet</h3><p class="hint" style="margin-top:0;">These trucks have tray deliveries today but no driver has picked them.</p>' +
+      waiting.map(function (w) { return '<div class="dash-order-row"><div><strong>' + escapeHtml(w.truckName) + '</strong></div><span class="badge badge-pending">' + w.stops + ' deliver' + (w.stops === 1 ? 'y' : 'ies') + '</span></div>'; }).join('') + '</div>';
+    cptRendering_ = true;
+    try { renderLiveDeliveries(); } finally { cptRendering_ = false; }
+    var liveEl = document.getElementById('cpt-live');
+    var shown = trips.filter(cptTripShown_).length;
+    liveEl.innerHTML = waitingHtml + (shown ? '<div class="card">' + liveEl.innerHTML + '</div>'
+      : (!waiting.length ? '<div class="card"><div class="empty">' + (cptFilter === 'all' ? 'No driver has picked a truck yet today.' : 'No trucks in this group.') + '</div></div>' : ''));
+  }
+
+  function cptVehicleOptions_(selected) {
+    var vs = (cptSettings && cptSettings.vehicles) || [];
+    var found = !selected;
+    var opts = '<option value="">- no Zoho vehicle -</option>' + vs.map(function (v) {
+      if (String(v.id) === String(selected)) found = true;
+      return '<option value="' + escapeHtml(v.id) + '"' + (String(v.id) === String(selected) ? ' selected' : '') + '>' + escapeHtml(v.name + (v.area ? ' (' + v.area + ')' : '')) + '</option>';
+    }).join('');
+    if (!found) opts += '<option value="' + escapeHtml(selected) + '" selected>Vehicle ' + escapeHtml(selected) + ' (not in the Zoho list)</option>';
+    return opts;
+  }
+
+  function renderCptTrucks() {
+    var d = cptSettings;
+    var st = document.getElementById('cpt-zoho-status');
+    st.innerHTML = !d.configured
+      ? '<span style="color:var(--red);">The Cape Town Zoho app isn\'t connected yet. The owner does this once in Apps Script (see SETUP.md, Cape Town).</span>'
+      : d.pulled ? 'Last read from Zoho at ' + escapeHtml(formatTime(d.pulled.at)) + ': ' + d.pulled.stops + ' tray deliveries for today and tomorrow' +
+          (d.pulled.withoutVehicle ? ', ' + d.pulled.withoutVehicle + ' with no vehicle in Zoho' : '') + '. It also updates by itself through the day.'
+        : 'Not read from Zoho yet.';
+    document.getElementById('cpt-new-truck-vehicle').innerHTML = cptVehicleOptions_('');
+    var el = document.getElementById('cpt-trucks');
+    if (!d.trucks.length) { el.innerHTML = '<div class="empty">No Cape Town trucks yet - add one above.</div>'; return; }
+    el.innerHTML = '<table style="width:100%;"><tr><th>Name</th><th>Registration</th><th>Zoho vehicle</th><th>Active</th><th></th></tr>' +
+      d.trucks.map(function (t, i) {
+        return '<tr><td><input type="text" id="cpt-tn-' + i + '" value="' + escapeHtml(t.name) + '"></td>' +
+          '<td><input type="text" id="cpt-tr-' + i + '" value="' + escapeHtml(t.registration) + '"></td>' +
+          '<td><select id="cpt-tv-' + i + '">' + cptVehicleOptions_(t.zohoVehicleId) + '</select></td>' +
+          '<td><input type="checkbox" id="cpt-ta-' + i + '"' + (t.active ? ' checked' : '') + '></td>' +
+          '<td style="white-space:nowrap;"><button class="btn btn-primary" onclick="cptSaveTruckRow(' + i + ')">Save</button> ' +
+          '<button class="btn btn-secondary" onclick="cptDeleteTruckUi(' + i + ')">Delete</button></td></tr>';
+      }).join('') + '</table>';
+  }
+
+  function cptSaveTruck_(truck) {
+    callApi('cptSaveTruck', [truck]).then(function () { loadCptTab(); }).catch(function (err) { alert((err && err.message) || String(err)); loadCptTab(); });
+  }
+  function cptSaveTruckRow(i) {
+    var t = cptSettings.trucks[i];
+    cptSaveTruck_({ id: t.id, name: document.getElementById('cpt-tn-' + i).value, registration: document.getElementById('cpt-tr-' + i).value,
+      zohoVehicleId: document.getElementById('cpt-tv-' + i).value, active: document.getElementById('cpt-ta-' + i).checked });
+  }
+  function cptAddTruck() {
+    var name = document.getElementById('cpt-new-truck-name').value.trim();
+    if (!name) { alert('Enter the truck name.'); return; }
+    cptSaveTruck_({ name: name, registration: document.getElementById('cpt-new-truck-reg').value, zohoVehicleId: document.getElementById('cpt-new-truck-vehicle').value, active: true });
+    document.getElementById('cpt-new-truck-name').value = '';
+    document.getElementById('cpt-new-truck-reg').value = '';
+  }
+  function cptDeleteTruckUi(i) {
+    var t = cptSettings.trucks[i];
+    if (!confirm('Delete ' + t.name + '?')) return;
+    callApi('cptDeleteTruck', [t.id]).then(function () { loadCptTab(); }).catch(function (err) { alert((err && err.message) || String(err)); });
+  }
+  function cptRefreshZoho() {
+    callApi('cptRefreshTrays', []).then(function () { loadCptTab(); }).catch(function (err) { alert((err && err.message) || String(err)); });
+  }
+
+  function renderCptDrivers() {
+    var list = (cptSettings && cptSettings.drivers) || [];
+    var el = document.getElementById('cpt-drivers');
+    if (!list.length) { el.innerHTML = '<div class="empty">No Cape Town drivers yet. The owner taps Sync now in Admin &gt; Settings &gt; Drivers once the Financials app has Cape Town employees with the job title Driver.</div>'; return; }
+    el.innerHTML = '<table style="width:100%;"><tr><th>Name</th><th>Login</th><th>Cell</th><th>Can sign in</th></tr>' +
+      list.map(function (d) {
+        var can = d.active && d.hasPin;
+        return '<tr><td>' + escapeHtml(d.name) + '</td><td>' + escapeHtml(d.login) + '</td><td>' + escapeHtml(d.contact) + '</td>' +
+          '<td>' + (can ? '<span class="badge badge-complete">Yes</span>' : '<span class="badge badge-pending">' + (d.active ? 'No PIN' : 'Inactive') + '</span>') + '</td></tr>';
+      }).join('') + '</table>';
   }
 
   function loadDashboard() {
@@ -5462,10 +5773,11 @@
   var trayRosterShowAll = false;
 
   function renderTrayRoster() {
-    var el = document.getElementById('tray-roster');
+    var sfx = cptScreenActive_() ? '-cpt' : ''; // Cape Town screen (build-2026-11-26-01)
+    var el = document.getElementById('tray-roster' + sfx);
     var data = trayRosterData;
     if (!el || !data || !data.customers || data.customers.length === 0) { if (el) el.innerHTML = ''; return; }
-    var qEl = document.getElementById('tray-roster-search');
+    var qEl = document.getElementById('tray-roster-search' + sfx);
     var q = qEl ? qEl.value.trim().toLowerCase() : '';
     var list = data.customers.filter(function (c) { return !q || c.customer.toLowerCase().indexOf(q) !== -1; });
     var problem = data.customers.filter(function (c) { return c.missedInARow >= 2; }).length;
@@ -5481,7 +5793,7 @@
         escapeHtml(formatDateForDisplay(data.since)) + '. Customers with several deliveries in a row and nothing collected are listed first' +
         (problem ? ' - <strong style="color:var(--red);">' + problem + ' customer(s) with 2+ deliveries and nothing back</strong>' : '') + '. ' +
         'Trays already out before tracking started aren\'t counted, so early on a customer can show fewer out (or below 0) than they really have.</p>' +
-      '<input type="text" id="tray-roster-search" placeholder="Search customer" value="' + escapeHtml(q) + '" oninput="renderTrayRoster()" style="margin-bottom:8px;">' +
+      '<input type="text" id="tray-roster-search' + sfx + '" placeholder="Search customer" value="' + escapeHtml(q) + '" oninput="renderTrayRoster()" style="margin-bottom:8px;">' +
       shown.map(function (c) {
         var cp = customerParts_(c.customer);
         return '<div class="dash-order-row"><div><div>' + escapeHtml(cp.name) + (c.truck ? ' <span class="hint">(' + escapeHtml(c.truck) + ')</span>' : '') + '</div>' +
@@ -5496,7 +5808,7 @@
             (trayRosterShowAll ? 'Show fewer' : 'Show all ' + list.length) + '</button>'
         : '') +
       '</div>';
-    var input = document.getElementById('tray-roster-search');
+    var input = document.getElementById('tray-roster-search' + sfx);
     if (q && input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
   }
 
@@ -5705,7 +6017,7 @@
   function toggleDriverReportResolved(reportId, currentStatus, idSuffix) {
     var newStatus = currentStatus === 'Resolved' ? 'Open' : 'Resolved';
     callApi('setDriverReportStatus', [reportId, newStatus])
-      .then(function () { idSuffix === '-history' ? loadHistory() : loadDashboard(); })
+      .then(function () { idSuffix === '-history' ? loadHistory() : idSuffix === '-cpt' ? loadCptTab() : loadDashboard(); })
       .catch(showFatalError);
   }
 

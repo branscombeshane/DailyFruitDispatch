@@ -2405,3 +2405,54 @@ Every time in the app is shown as 24-hour "17:47", whatever the device's
 region setting (`formatTime` used `toLocaleTimeString`, which gave "05:47 PM"
 on some devices). The order search's dispatched/delivered date-times use the
 new `formatDateTime_` ("20 Nov 17:47"). Front end only.
+
+## Cape Town branch (build-2026-11-26-01)
+
+Cape Town only delivers fruit trays. It runs in the same app, kept apart by a
+**Branch** column (`Cpt` for Cape Town, blank for Johannesburg) on Trucks,
+Drivers, TruckSessions, TrayStops, TrayLedger and DriverLogs. Every
+Johannesburg screen (board, Dashboard, History, late trucks, Live deliveries,
+reports, tray roster, Admin > Trucks) leaves Cape Town rows out, and the server
+never gives a Cape Town login anything from Johannesburg.
+
+- **Tray deliveries** come from the separate Cape Town Zoho Creator app
+  (Script Properties `ZOHO_CREATOR_CPT_APP`, and `ZOHO_CREATOR_CPT_OWNER` only
+  if its owner differs from `ZOHO_CREATOR_OWNER`; same Zoho login as
+  Johannesburg). `trayPullTick` pulls both apps; a Cape Town pull only replaces
+  Cape Town rows (stop IDs start with `C`). Settings `ZohoVehiclesCpt` /
+  `TrayStopsPulledCpt`. Editor checks: `zcCheckCptApp` (lists your Zoho apps
+  until the property is set, then reads the Cape Town reports),
+  `trayPullNowCpt`. The two apps' vehicle IDs are never mixed up
+  (`vehicleKey_`).
+- **Drivers:** the Financials sync also brings in active employees of the
+  `cpt` company group with job title Driver (Branch `Cpt`, row key `C` +
+  employee number). Same login and PIN rules as Johannesburg.
+- **Driver flow:** no checker puts a Cape Town driver on a truck. After
+  signing in they see "Which truck are you on today?" (active Cape Town trucks,
+  with today's tray deliveries and who is already on each) and tap theirs
+  (`driverPickTruck`; a second driver tapping the same truck joins the trip).
+  **Start route** (`driverStartRoute`) marks the trip as left; the first
+  delivery does it too. **Change truck** (`driverLeaveTruck`, only before the
+  route starts) takes them off; a trip nobody is on and nothing was logged on
+  is deleted. Everything after that (deliveries with empties collected,
+  problems, collect empty trays, back at the factory) is the same as
+  Johannesburg.
+- **Cape Town Manager** (new role in Admin > Settings > Users) lands on the
+  **Cape Town Dispatch** screen; Admin reaches it with the **Cape Town** button
+  in the Admin bar (and goes back with **Johannesburg**). Tabs:
+  - *Trucks today*: tiles (deliveries done, trucks out, not left yet,
+    finished, open problems; each filters the list), tray deliveries whose
+    Zoho vehicle is on no Cape Town truck, trucks with deliveries but no
+    driver yet, and each trip's progress (the same cards as Live deliveries).
+    Refreshes every minute.
+  - *Reports*: open driver reports, with Resolve.
+  - *Trays*: the wooden-tray roster for Cape Town customers.
+  - *Trucks*: add/edit/delete Cape Town trucks and link each to its Zoho
+    vehicle; **Refresh from Zoho**. A truck with trips on record can only be
+    made inactive.
+  - *Drivers*: the Cape Town drivers, their login and whether they can sign in.
+- Server actions: `cptGetDashboard`, `cptGetSettings`, `cptSaveTruck`,
+  `cptDeleteTruck`, `cptRefreshTrays` (Admin, Cape Town Manager);
+  `getLiveDeliveries`, `listOpenDriverReports`, `listDriverReportsForDate`,
+  `getTrayRoster` take a branch, which only Admin may choose; a Cape Town
+  Manager always gets Cape Town, everyone else Johannesburg.

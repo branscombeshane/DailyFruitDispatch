@@ -2462,3 +2462,12 @@ never gives a Cape Town login anything from Johannesburg.
 Admin > Settings > Drivers shows Johannesburg and Cape Town drivers in two
 separate lists (`listDrivers(activeOnly, 'all')`, Admin only). Everyone else
 (the checkers' driver dropdowns on a trip) gets Johannesburg drivers only.
+
+## Cape Town PINs padded to 4 digits (build-2026-11-26-03, server only)
+
+A synced driver's first PIN is their employee number. Cape Town's are 1-2
+digits, so they're padded with 0s to 4 (`syncPin_`: employee 2 signs in with
+`0002`). The next Sync now also upgrades Cape Town PINs still set to the bare
+number; a PIN anyone changed is left alone. Johannesburg is unchanged. This is
+not a strong PIN (anyone who knows the employee number knows it): drivers
+should get their own.

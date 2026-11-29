@@ -540,7 +540,9 @@
   <div id="screen-login" class="screen active">
     <div class="topbar"><div class="title">Daily Fruit - Dispatch</div></div>
     <div class="content">
-      <div class="card" style="margin-top:40px;">
+      <!-- Daily Fruit logo (build-2026-11-29-01, Financials handover): sign-in only; the top bars have no room. -->
+      <div style="text-align:center; margin-top:28px;"><div style="display:inline-block; background:#fff; border:1px solid var(--border); border-radius:12px; padding:8px 14px; line-height:0;"><img src="icons/daily-fruit-logo.png" alt="Daily Fruit" style="height:40px; width:auto; max-width:100%;"></div></div>
+      <div class="card" style="margin-top:16px;">
         <label>Name</label>
         <input type="text" id="login-name" autocomplete="off" placeholder="Your name (drivers: e.g. SteveR)">
         <label>PIN</label>
@@ -1473,7 +1475,7 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-11-26-07';
+  var BUILD_VERSION = 'build-2026-11-29-01';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's

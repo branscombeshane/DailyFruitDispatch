@@ -11,12 +11,13 @@
 // index.html is picked up immediately whenever the phone is online; the
 // cache is purely a fallback for opening the app with no signal at all.
 
-var CACHE_NAME = 'dispatch-shell-v1';
+var CACHE_NAME = 'dispatch-shell-v2';
 var SHELL_FILES = [
   './index.html',
   './manifest.json',
   './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-512.png',
+  './icons/daily-fruit-logo.png'
 ];
 
 self.addEventListener('install', function (event) {

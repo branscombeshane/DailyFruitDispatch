@@ -2500,3 +2500,11 @@ shares one key. Fixed: the driver's **Next** label is on the first undelivered
 stop only (it was on every stop of that customer), and **Change order** shows
 such a customer once, as "N deliveries" (it showed one of the orders repeated
 and hid the others). Johannesburg had the same issue.
+
+## Daily Fruit logo (build-2026-11-29-01, front end only)
+
+`icons/daily-fruit-logo.png` (600 x 91, copied from DF-Master's `icons/`, kept
+here so it loads from this site) shows on the sign-in screen, 40 px high on a
+small white badge. Not in the top bars: the board and dashboard bars have no
+room. Dispatch prints no documents. Added to the service worker's shell files
+(cache `dispatch-shell-v2`).

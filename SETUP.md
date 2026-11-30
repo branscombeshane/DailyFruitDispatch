@@ -2525,3 +2525,15 @@ room. Dispatch prints no documents. Added to the service worker's shell files
   left are listed first.
 - Before 30 Nov nothing was recorded, so the first morning only counts opens
   from that day.
+
+## Open devices pick up new releases by themselves (build-2026-11-30-02)
+
+- Front end only. `SITE_VERSION` in index.html and `version.json` carry the same value; **bump both on every release**.
+- Every 5 minutes (and when the page comes back into view) the page reads `version.json` past every cache. If the
+  version differs it reloads at a quiet moment: on a home screen (sign-in, Trucks board, Admin, Customer Care, driver
+  home, Cape Town; never inside a truck's workspace or an order), no window open, no call on its way, no touch or
+  typing for 60 s. It reopens as `?v=<version>` (beats GitHub Pages' 10-minute cache) and at most once per 10 minutes.
+- The sign-in is carried over the reload: written to this tab's sessionStorage just before it and deleted as soon
+  as the page has read it; the user lands back on their home screen signed in.
+- Why: the back end is moving to Supabase; open tablets and phones must switch to the new address without anyone
+  closing them.

@@ -1476,7 +1476,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-11-30-01';
+  var BUILD_VERSION = 'build-2026-11-30-02';
+  // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
+  // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
+  // at the end of this script).
+  var SITE_VERSION = '2026-11-30.2';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -6668,6 +6672,72 @@
     if (isTransient) return;
     try { alert(message); } catch (e) { /* some contexts block alert() entirely - the banner above still shows */ }
   }
+
+  // ---- New-version reload (30 Nov 2026) ----
+  // Every 5 minutes (and when the page comes back into view) fetch version.json, bypassing every cache. If it names a
+  // different SITE_VERSION, reload at the first quiet moment: on a "home" screen (sign-in, Trucks board, Admin,
+  // Customer Care, driver home, Cape Town - never inside a truck's workspace or an order), no window open, no call on
+  // its way, nobody touched or typed for 60 s. The sign-in is carried over the reload in this tab's sessionStorage
+  // (written just before the reload, read and DELETED straight after it), so people land back on their home screen
+  // signed in. The page reopens under ?v=<new version> so GitHub Pages' 10-minute browser cache can't hand back the
+  // old page. At most one reload per 10 minutes, so a slow rollout can never cause a reload loop.
+  var siteNewVersion_ = null, siteLastTouch_ = Date.now(), siteCallsInFlight_ = 0;
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+    document.addEventListener(ev, function () { siteLastTouch_ = Date.now(); }, { passive: true });
+  });
+  (function () {
+    var orig = callApi;
+    callApi = function () {
+      siteCallsInFlight_++;
+      var done = function () { siteCallsInFlight_ = Math.max(0, siteCallsInFlight_ - 1); };
+      var p;
+      try { p = orig.apply(this, arguments); } catch (e) { done(); throw e; }
+      if (p && typeof p.then === 'function') p.then(done, done); else done();
+      return p;
+    };
+  })();
+  var SITE_HOME_SCREENS_ = ['screen-login', 'screen-truck-board', 'screen-trucks', 'screen-admin', 'screen-customercare', 'screen-driver', 'screen-cpt'];
+  function siteQuiet_() {
+    if (siteCallsInFlight_ > 0) return false;
+    if (Date.now() - siteLastTouch_ < 60000) return false;
+    if (document.querySelector('.modal-backdrop.active')) return false;
+    var cur = document.querySelector('.screen.active');
+    if (!cur || SITE_HOME_SCREENS_.indexOf(cur.id) === -1) return false;
+    if (cur.id === 'screen-login' && (document.getElementById('login-name').value || document.getElementById('login-pin').value)) return false;
+    return true;
+  }
+  function siteReloadIfQuiet_() {
+    if (!siteNewVersion_ || !siteQuiet_()) return;
+    var last = 0;
+    try { last = Number(sessionStorage.getItem('dsp_site_reload_at')) || 0; } catch (e) {}
+    if (Date.now() - last < 10 * 60 * 1000) return;
+    try {
+      sessionStorage.setItem('dsp_site_reload_at', String(Date.now()));
+      if (state.auth) sessionStorage.setItem('dsp_reauth', JSON.stringify(state.auth));
+    } catch (e) {}
+    var u = new URL(location.href);
+    u.searchParams.set('v', siteNewVersion_);
+    location.replace(u.toString());
+  }
+  function siteVersionCheck_() {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && j.version && j.version !== SITE_VERSION) { siteNewVersion_ = String(j.version); siteReloadIfQuiet_(); } })
+      .catch(function () { /* offline or GitHub hiccup: try again next time */ });
+  }
+  setInterval(siteVersionCheck_, 5 * 60 * 1000);
+  setInterval(siteReloadIfQuiet_, 15000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) siteVersionCheck_(); });
+  setTimeout(siteVersionCheck_, 20000);
+  // Signed back in after a version reload: take the carried sign-in once, delete it at once, sign in as normal.
+  (function () {
+    var a = null;
+    try { a = JSON.parse(sessionStorage.getItem('dsp_reauth') || 'null'); sessionStorage.removeItem('dsp_reauth'); } catch (e) { a = null; }
+    if (!a || !a.name || !a.pin) return;
+    document.getElementById('login-name').value = a.name;
+    document.getElementById('login-pin').value = a.pin;
+    doLogin();
+  })();
 </script>
 </body>
 </html>

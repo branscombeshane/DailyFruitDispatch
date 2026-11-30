@@ -1469,18 +1469,19 @@
   // a redirect. GET has no body to lose, so it survives the redirect intact.
   // ------------------------------------------------------------------
   var CONFIG = {
-    API_URL: 'https://script.google.com/macros/s/AKfycbwWm2aPQyzhsz6UIduYjVP4bhwHjPsM3KHREC9DWIiqutWOaVefpI_cY4EFKjwlGYmf/exec'
+    // Supabase (Dec 2026): the Dispatch server moved off Apps Script. Pinned to Frankfurt, next to the database.
+    API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/dispatch?forceFunctionRegion=eu-central-1'
   };
 
   // Bump this on every build sent to Shane - shown in tiny grey text at the
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-11-30-02';
+  var BUILD_VERSION = 'build-2026-12-01-01';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-11-30.2';
+  var SITE_VERSION = '2026-12-01.1';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -1776,10 +1777,14 @@
     // + PIN (build-2026-11-06-01) - Code.gs re-checks them, and the user's
     // role, on every request. Read fresh on each attempt (retries included)
     // so a PIN the user just changed for themselves is picked up.
-    var url = CONFIG.API_URL + '?action=' + encodeURIComponent(action) +
-      '&params=' + encodeURIComponent(JSON.stringify(params || [])) +
-      (state.auth && action !== 'authenticateUser' ? '&auth=' + encodeURIComponent(JSON.stringify(state.auth)) : '') +
-      '&_=' + Date.now();
+    //
+    // Supabase (Dec 2026): a POST with the action, parameters and sign-in in
+    // the body, so names and PINs are never part of an address (addresses end
+    // up in logs). Sent as text/plain so the browser needs no extra CORS
+    // round trip first. The server still answers the old GET form too.
+    var url = CONFIG.API_URL;
+    var body = JSON.stringify({ action: action, params: params || [],
+      auth: state.auth && action !== 'authenticateUser' ? state.auth : null, _: Date.now() });
 
     // A request that never resolves (a stuck server-side lock, a dropped
     // connection) used to look identical to "the button did nothing" - there
@@ -1791,7 +1796,7 @@
     var timeoutId = controller ? setTimeout(function () { controller.abort(); }, timeoutMs) : null;
 
     var sentAt = Date.now();
-    return fetch(url, { cache: 'no-store', signal: controller ? controller.signal : undefined })
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, cache: 'no-store', signal: controller ? controller.signal : undefined })
       .then(function (r) {
         if (timeoutId) clearTimeout(timeoutId);
         return r.json();

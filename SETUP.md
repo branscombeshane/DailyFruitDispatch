@@ -2537,3 +2537,12 @@ room. Dispatch prints no documents. Added to the service worker's shell files
   as the page has read it; the user lands back on their home screen signed in.
 - Why: the back end is moving to Supabase; open tablets and phones must switch to the new address without anyone
   closing them.
+
+## Server on Supabase (build-2026-12-01-01)
+
+- The Dispatch server moved from Apps Script to Supabase (Edge Function `dispatch`, private repo `dailyfruit-ops`,
+  `docs/dispatch/PLAN.md`). `CONFIG.API_URL` points there (pinned to Frankfurt next to the database).
+- Every call is now a POST with `{action, params, auth}` in the body (sent as text/plain: no CORS pre-flight), so names
+  and PINs are never part of an address. The reply is unchanged (`{success, result | error, authError}`); the server
+  still accepts the old GET form.
+- Open devices reload onto this release by themselves (SITE_VERSION / version.json, build-2026-11-30-02).

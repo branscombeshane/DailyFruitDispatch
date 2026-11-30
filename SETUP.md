@@ -2508,3 +2508,20 @@ here so it loads from this site) shows on the sign-in screen, 40 px high on a
 small white badge. Not in the top bars: the board and dashboard bars have no
 room. Dispatch prints no documents. Added to the service worker's shell files
 (cache `dispatch-shell-v2`).
+
+## Drivers not in the app today (build-2026-11-30-01)
+
+- **Server:** the first time a driver opens the app each day
+  (`getMyDriverTrips`, which every open and Refresh calls) the day and time go
+  on their Drivers row, new columns `AppDay` / `AppFirstAt` (one write per
+  driver per day, cache flag `drvSeen_<id>_<day>`). `listDriversNotInApp`
+  (Admin, Dispatch Manager; Cape Town Manager gets Cape Town) lists the drivers
+  named on today's trips: not in the app yet (with truck left / loading, login,
+  cell, "login not sent yet" or "can't sign in"), in the app (first open time),
+  and names typed on a trip that match no driver. A delivery or problem logged
+  today also counts as in the app.
+- **Dashboard:** Overview chip "drivers not in the app today" (opens Live
+  deliveries) and a card at the top of Live deliveries. Drivers whose truck has
+  left are listed first.
+- Before 30 Nov nothing was recorded, so the first morning only counts opens
+  from that day.

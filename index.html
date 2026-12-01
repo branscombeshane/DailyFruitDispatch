@@ -1127,6 +1127,7 @@
       <div class="cpt-pane" data-ctab="live">
         <div class="hint" id="cpt-pulled" style="margin-bottom:8px;"></div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;" id="cpt-tiles"></div>
+        <div id="cpt-not-in-app"></div>
         <div id="cpt-unlinked"></div>
         <div id="cpt-live"></div>
       </div>
@@ -1479,11 +1480,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-01-02';
+  var BUILD_VERSION = 'build-2026-12-01-03';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-01.2';
+  var SITE_VERSION = '2026-12-01.3';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -5444,7 +5445,7 @@
   }
 
   // Drivers on today's trucks who haven't opened the app (build-2026-11-30-01).
-  var driversInAppData = null, driversInAppShowIn = false;
+  var driversInAppData = null, driversInAppShowIn = false, cptNotInData = null;
   function loadDriversNotInApp() {
     callApi('listDriversNotInApp', [], { silent: true }).then(function (data) {
       driversInAppData = data;
@@ -5453,31 +5454,35 @@
     }).catch(function () { /* older server: no card */ });
   }
   function renderDriversNotInApp() {
-    var el = document.getElementById('drivers-not-in-app');
-    var d = driversInAppData;
+    var cpt = cptScreenActive_(); // Cape Town screen (build-2026-12-01-03)
+    var el = document.getElementById(cpt ? 'cpt-not-in-app' : 'drivers-not-in-app');
+    var d = cpt ? cptNotInData : driversInAppData;
     if (!el || !d) return;
+    if (cpt && cptFilter !== 'all' && cptFilter !== 'notin') { el.innerHTML = ''; return; }
     var total = d.notIn.length + d.inApp.length;
     if (!total && !d.notOnList.length) { el.innerHTML = ''; return; }
     var row = function (x, right) {
       var notes = [];
       if (!x.canSignIn) notes.push('can\'t sign in - no PIN or not active');
-      else if (!x.invited) notes.push('login not sent yet');
-      return '<div class="dash-order-row"><div><div><strong>' + escapeHtml(x.name) + '</strong> <span class="hint">(' + escapeHtml(x.trucks.join(', ')) + ')</span></div>' +
+      else if (!x.invited && !cpt) notes.push('login not sent yet'); // Cape Town logins go out through Jason, not the app's invite
+      return '<div class="dash-order-row"><div><div><strong>' + escapeHtml(x.name) + '</strong>' + (x.trucks.length ? ' <span class="hint">(' + escapeHtml(x.trucks.join(', ')) + ')</span>' : '') + '</div>' +
         '<div class="hint">Login: ' + escapeHtml(x.login || x.name) + (x.contact ? ' · ' + escapeHtml(x.contact) : '') + '</div>' +
         (notes.length ? '<div class="late-reason-line">' + escapeHtml(notes.join(', ')) + '</div>' : '') + '</div>' + right + '</div>';
     };
     el.innerHTML = '<div class="card"' + (d.notIn.length ? ' style="border-color:var(--red);"' : '') + '>' +
-      '<h3 style="margin-top:0;">Drivers not in the app today (' + d.notIn.length + ' of ' + total + ')</h3>' +
-      '<p class="hint" style="margin-top:0;">Drivers named on today\'s trucks who haven\'t opened the Dispatch app yet. Trucks that have left are listed first.</p>' +
+      (cpt ? '<h3 style="margin-top:0;">Drivers not signed in today (' + d.notIn.length + ' of ' + total + ')</h3>' +
+        '<p class="hint" style="margin-top:0;">Active Cape Town drivers who haven\'t opened the Dispatch app today, so they haven\'t picked a truck. Drivers who are off today are on this list too.</p>'
+      : '<h3 style="margin-top:0;">Drivers not in the app today (' + d.notIn.length + ' of ' + total + ')</h3>' +
+        '<p class="hint" style="margin-top:0;">Drivers named on today\'s trucks who haven\'t opened the Dispatch app yet. Trucks that have left are listed first.</p>') +
       (d.notIn.length ? d.notIn.map(function (x) {
-        return row(x, '<span class="badge ' + (x.dispatched ? 'badge-pack-overdue">Truck left' : 'badge-pending">Loading') + '</span>');
-      }).join('') : '<div class="hint">Every driver on today\'s trucks has opened the app.</div>') +
+        return row(x, cpt ? '' : '<span class="badge ' + (x.dispatched ? 'badge-pack-overdue">Truck left' : 'badge-pending">Loading') + '</span>');
+      }).join('') : '<div class="hint">' + (cpt ? 'Every Cape Town driver has signed in today.' : 'Every driver on today\'s trucks has opened the app.') + '</div>') +
       (d.notOnList.length ? '<div style="font-weight:600; margin-top:10px;">Typed on a trip but not on the Drivers list (' + d.notOnList.length + ')</div>' +
         '<div class="hint">These names don\'t match any driver, so they can\'t have a login. Pick drivers from the list on the trip.</div>' +
         d.notOnList.map(function (x) { return '<div class="hint" style="padding:3px 0;">' + escapeHtml(x.name) + ' (' + escapeHtml(x.trucks.join(', ')) + ')</div>'; }).join('') : '') +
       (d.inApp.length ? '<button class="btn btn-secondary" style="margin-top:10px;" onclick="driversInAppShowIn = !driversInAppShowIn; renderDriversNotInApp();">' +
         (driversInAppShowIn ? 'Hide' : 'Show') + ' the ' + d.inApp.length + ' in the app</button>' +
-        (driversInAppShowIn ? d.inApp.map(function (x) { return row(x, '<span class="badge badge-complete">In ' + formatTime(x.firstAt) + '</span>'); }).join('') : '') : '') +
+        (driversInAppShowIn ? d.inApp.map(function (x) { return row(x, '<span class="badge badge-complete">' + (x.firstAt === 'today' ? 'In today' : 'In ' + formatTime(x.firstAt)) + '</span>'); }).join('') : '') : '') +
       '</div>';
   }
 
@@ -5652,6 +5657,10 @@
       callApi('listOpenDriverReports', ['Cpt'], { silent: true }).then(function (list) {
         document.getElementById('cpt-tab-count-reports').textContent = list.length ? String(list.length) : '';
       }).catch(function () {});
+      callApi('listDriversNotInApp', ['Cpt'], { silent: true }).then(function (data) {
+        cptNotInData = data;
+        if (cptData) renderCptLive();
+      }).catch(function () {});
     } else if (cptTab === 'reports') {
       callApi('listOpenDriverReports', ['Cpt'], opts).then(function (list) {
         renderDriverReports(list, '-cpt');
@@ -5681,6 +5690,7 @@
   }
   function cptTripShown_(t) {
     if (cptFilter === 'all') return true;
+    if (cptFilter === 'notin') return false;
     if (cptFilter === 'problems') return t.openReports > 0;
     return cptTripGroup_(t) === cptFilter;
   }
@@ -5708,13 +5718,16 @@
       tile('road', count('road'), 'trucks out delivering') +
       tile('waiting', waitingN, 'trucks not left yet') +
       tile('done', count('done'), 'trucks finished') +
-      tile('problems', problems, 'open problems', true);
+      tile('problems', problems, 'open problems', true) +
+      (cptNotInData ? tile('notin', cptNotInData.notIn.length, 'drivers not signed in', true) : '');
+    renderDriversNotInApp();
     var unl = d.unlinked || [];
     document.getElementById('cpt-unlinked').innerHTML = (!unl.length || (cptFilter !== 'all' && cptFilter !== 'waiting')) ? '' :
       '<div class="card" style="border-color:var(--red);"><h3 style="margin-top:0;">' + unl.length + ' tray deliver' + (unl.length === 1 ? 'y is' : 'ies are') + ' on no truck</h3>' +
       '<p class="hint" style="margin-top:0;">Their Zoho vehicle isn\'t linked to a Cape Town truck (Trucks tab), or no vehicle is assigned in Zoho.</p>' +
       unl.map(function (u) { return '<div class="dash-order-row"><div><div>' + escapeHtml(customerParts_(u.customer).name) + '</div><div class="hint">' + escapeHtml(u.products || '') + '</div></div><span class="hint">' + escapeHtml(u.vehicle) + '</span></div>'; }).join('') + '</div>';
     var waiting = (cptFilter === 'all' || cptFilter === 'waiting') ? (d.waiting || []) : [];
+    if (cptFilter === 'notin') { document.getElementById('cpt-live').innerHTML = ''; return; }
     var waitingHtml = !waiting.length ? '' :
       '<div class="card"><h3 style="margin-top:0;">No driver yet</h3><p class="hint" style="margin-top:0;">These trucks have tray deliveries today but no driver has picked them. Tap a truck to see its deliveries.</p>' +
       waiting.map(renderCptWaiting_).join('') + '</div>';

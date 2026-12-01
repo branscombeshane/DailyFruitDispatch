@@ -2555,3 +2555,14 @@ workspace, collection, Dashboard / History order lists, search), and on the
 Trucks board their chip has a purple edge and tint. Nothing else changes:
 Cape Town Blendid orders still show in Johannesburg until there is a rule for
 telling them apart (Packing has no area/branch field for Blendid orders).
+
+## Cape Town: drivers not signed in today (build-2026-12-01-03)
+
+- **Server** (Supabase Edge Function `dispatch`, `drivers.ts` `listDriversNotInApp`; repo dailyfruit-ops): for Cape Town the
+  list is every ACTIVE Cape Town driver, not only the drivers on today's trips - a Cape Town driver gets onto a truck only by
+  picking it in the app, so everyone on a trip counts as in (`firstAt: 'today'`). Johannesburg unchanged.
+- **Cape Town screen > Trucks today:** tile "drivers not signed in" (tap = show only the list) and the list card
+  (drivers who are off today are on it too). No "login not sent yet" note there: Cape Town logins go out through the
+  Cape Town Manager, not the app's WhatsApp invite.
+- From this release on, Dispatch server changes are made in dailyfruit-ops (`supabase/functions/dispatch/`); the Apps
+  Script project is frozen.

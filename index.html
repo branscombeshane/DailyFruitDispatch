@@ -185,6 +185,8 @@
        color for "this truck needs attention," constant from the moment it
        crosses the threshold, no further escalation. */
     .badge-pack-overdue { background: #fbdede; color: var(--red); }
+    .badge-blendid { background: #6b3fa0; color: #fff; }
+    .board-order-chip.chip-blendid { border-left: 4px solid #6b3fa0; background: #f5effb; }
 
     /* Select-a-truck tile: when a truck has run more than one trip today,
        each trip used to be separated by just a thin top border - easy to
@@ -1477,11 +1479,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-01-01';
+  var BUILD_VERSION = 'build-2026-12-01-02';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-01.1';
+  var SITE_VERSION = '2026-12-01.2';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -2696,7 +2698,7 @@
           var ordersHtml = trip.orders.length > 0
             ? trip.orders.map(function (o) {
                 return '<div class="meta" style="margin-top:2px; margin-left:12px;"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:' +
-                  (dotColor[o.status] || '#9aa0a6') + ';margin-right:6px;"></span>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + '</div>';
+                  (dotColor[o.status] || '#9aa0a6') + ';margin-right:6px;"></span>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) + '</div>';
               }).join('')
             : '<div class="meta" style="margin-top:2px; margin-left:12px; font-style:italic;">No orders allocated yet</div>';
 
@@ -2902,6 +2904,11 @@
     }
   }
 
+  // Blendid orders (Sage numbers BINV...) marked in purple wherever an order
+  // is listed (build-2026-12-01-02, Shane: "clearly mark the blendid order").
+  function isBlendid_(orderNumber) { return /^BINV/i.test(String(orderNumber || '').trim()); }
+  function blendidTag_(orderNumber) { return isBlendid_(orderNumber) ? ' <span class="badge badge-blendid">Blendid</span>' : ''; }
+
   function renderBoardOrderChip(o, isSearchMatch, showCollect) {
     var locked = !!o.truckDispatched;
     var saving = !!savingOrderIds[o.orderId];
@@ -2912,8 +2919,8 @@
       : (o.status
         ? '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:' + (dotColor[o.status] || '#9aa0a6') + ';margin-right:8px;flex-shrink:0;"></span>'
         : '');
-    return '<div class="board-order-chip' + (locked ? ' locked' : '') + (saving ? ' saving' : '') + (isSearchMatch ? ' chip-match' : '') + '" data-order-id="' + o.orderId + '"' + (draggable ? ' data-draggable="1"' : '') + '>' +
-      dot + '<span>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) +
+    return '<div class="board-order-chip' + (isBlendid_(o.orderNumber) ? ' chip-blendid' : '') + (locked ? ' locked' : '') + (saving ? ' saving' : '') + (isSearchMatch ? ' chip-match' : '') + '" data-order-id="' + o.orderId + '"' + (draggable ? ' data-draggable="1"' : '') + '>' +
+      dot + '<span>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) +
       (locked ? ' <span class="hint">(dispatched)</span>' : (saving ? ' <span class="hint">saving...</span>' : '')) +
       productionWarningBadge(o) +
       (o.amended ? ' <span class="badge badge-pack-overdue">Changed in Sage</span>' : '') + '</span>' +
@@ -4070,7 +4077,7 @@
     var orderTiles = orders.map(function (o) {
       var badgeClass = o.status === 'Complete' ? 'badge-complete' : (o.status === 'In Progress' ? 'badge-progress' : 'badge-pending');
       return '<div class="tile" onclick="openOrder(\'' + o.orderId + '\')">' +
-        '<div><div class="name">' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + '</div>' +
+        '<div><div class="name">' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) + '</div>' +
         '<div class="meta">' + o.itemCount + ' item(s)</div>' + productionWarningLineHtml(o) +
         (o.amendedNote ? '<div class="late-reason-line">Changed in Sage - ' + escapeHtml(o.amendedNote) + '</div>' : '') + '</div>' +
         '<div style="display:flex; align-items:center; gap:10px;">' +
@@ -4205,7 +4212,7 @@
       var badgeText = o.allocated ? o.status : 'Not allocated';
       var warn = o.checkedOnOtherTruck ? '<div class="meta" style="color:var(--red);">Allocated to truck: ' + escapeHtml(o.checkedOnOtherTruck) + '</div>' : '';
       return '<div class="tile" onclick="openOrder(\'' + o.orderId + '\')">' +
-        '<div><div class="name">' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + '</div>' +
+        '<div><div class="name">' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) + '</div>' +
         '<div class="meta">' + o.itemCount + ' item(s)</div>' + warn + productionWarningLineHtml(o) + '</div>' +
         '<div><span class="badge ' + badgeClass + '">' + badgeText + '</span></div></div>';
     }).join('');
@@ -4598,7 +4605,7 @@
       var checked = (state.dispatchLateReasonOrders || []).indexOf(String(o.orderId)) !== -1;
       return '<label class="switch-label" style="display:flex; gap:8px; padding:6px 0; border-top:1px solid var(--border);">' +
         '<input type="checkbox" class="late-reason-order-cb" onchange="document.getElementById(\'late-reason-error\').textContent = \'\'" value="' + escapeHtml(String(o.orderId)) + '"' + (checked ? ' checked' : '') + '> ' +
-        escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + '</label>';
+        escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) + '</label>';
     }).join('');
     document.getElementById('late-reason-intro').textContent =
       'Its first trip of the day is leaving after ' + (res.cutoff || '07:00') + '. Pick the reason before dispatching.';
@@ -4648,7 +4655,7 @@
         document.getElementById('dispatch-blocked-reason').textContent = res.blockedReason;
         var orderTilesHtml = res.incompleteOrders.map(function (o) {
           return '<div class="tile" style="padding:12px 14px; margin-bottom:8px;">' +
-            '<div><div class="name" style="font-size:15px;">' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + '</div>' +
+            '<div><div class="name" style="font-size:15px;">' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) + '</div>' +
             '<div class="meta">' + escapeHtml(o.status) + '</div></div>' +
             '<button class="tile-remove-btn" onclick="removeBlockedOrderUi(\'' + o.orderId + '\', ' + jsStrAttr_(o.orderNumber) + ')">Remove</button>' +
           '</div>';
@@ -6271,7 +6278,7 @@
                 ? '<div class="hint">Collected ' + formatTime(o.collectedAt) + (o.collectedBy ? ' by ' + escapeHtml(o.collectedBy) : '') + '</div>' +
                   (o.notHandedOver ? '<div class="late-reason-line">Not handed over: ' + escapeHtml(o.notHandedOver) + '</div>' : '')
                 : '';
-              return '<div class="dash-order-row"><div>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + collectedLine + '</div><div>' + badge + '</div></div>';
+              return '<div class="dash-order-row"><div>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) + collectedLine + '</div><div>' + badge + '</div></div>';
             }).join('') + '</div>')) +
       '</div>';
   }
@@ -6283,7 +6290,7 @@
     var whereLine = ('onTruck' in o)
       ? '<div class="hint">' + (o.onTruck ? 'On ' + escapeHtml(o.onTruck) + ' - not dispatched yet' : 'Not on a truck') + '</div>'
       : '';
-    return '<div class="dash-order-row"><div>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) +
+    return '<div class="dash-order-row"><div>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) +
       (showDate ? ' <span class="hint">(due ' + escapeHtml(o.deliveryDate) + ')</span>' : '') + whereLine + '</div>' +
       '<div><button class="btn btn-secondary" style="padding:6px 10px; font-size:13px;" onclick="collectOrderUi(\'' + o.orderId + '\', \'' + idSuffix + '\')">Mark Collected</button></div></div>';
   }
@@ -6539,7 +6546,7 @@
                     ' (ordered ' + escapeHtml(String(d.orderedQty)) + ')';
                 }).join('; ') + '</div>'
               : '';
-            return '<div class="dash-order-row"><div><div>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) +
+            return '<div class="dash-order-row"><div><div>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) +
               '</div>' + noStockDetail + shortPackedDetail + '</div><div><span class="badge ' + badgeClass + '">' + o.status + '</span> ' +
               (o.deliveredAt ? '<span class="badge badge-complete">Delivered ' + formatTime(o.deliveredAt) + '</span> ' : '') +
               '<span class="hint">' + o.packedCount + '/' + o.itemCount + ' packed' +

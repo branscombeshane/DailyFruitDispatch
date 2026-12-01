@@ -2546,3 +2546,12 @@ room. Dispatch prints no documents. Added to the service worker's shell files
   and PINs are never part of an address. The reply is unchanged (`{success, result | error, authError}`); the server
   still accepts the old GET form.
 - Open devices reload onto this release by themselves (SITE_VERSION / version.json, build-2026-11-30-02).
+
+## Blendid orders marked (build-2026-12-01-02, front end only)
+
+Orders whose number starts with `BINV` (Blendid's Sage invoices) carry a
+purple **Blendid** label wherever orders are listed (Trucks board, truck
+workspace, collection, Dashboard / History order lists, search), and on the
+Trucks board their chip has a purple edge and tint. Nothing else changes:
+Cape Town Blendid orders still show in Johannesburg until there is a rule for
+telling them apart (Packing has no area/branch field for Blendid orders).

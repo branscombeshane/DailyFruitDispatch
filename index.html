@@ -1162,9 +1162,9 @@
       <!-- Cape Town History (build-2026-12-02-01): any past day's trips, from the archive for older days. -->
       <div class="cpt-pane" data-ctab="history" style="display:none;">
         <div class="card">
-          <div class="row-inline" style="align-items:center;">
-            <strong>Day</strong>
-            <input type="date" id="cpt-history-date" onchange="loadCptTab()" style="max-width:190px;">
+          <div class="date-viewing-row" style="margin-bottom:0;">
+            <label style="margin:0;">Day</label>
+            <input type="date" id="cpt-history-date" onchange="loadCptTab()" style="max-width:220px;">
             <button class="btn btn-secondary" onclick="cptHistoryStep(-1)">◀ Day before</button>
             <button class="btn btn-secondary" onclick="cptHistoryStep(1)">Day after ▶</button>
           </div>
@@ -1494,11 +1494,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-02-01';
+  var BUILD_VERSION = 'build-2026-12-02-03';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-02.1';
+  var SITE_VERSION = '2026-12-02.2';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's

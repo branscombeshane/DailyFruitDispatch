@@ -2566,3 +2566,12 @@ telling them apart (Packing has no area/branch field for Blendid orders).
   Cape Town Manager, not the app's WhatsApp invite.
 - From this release on, Dispatch server changes are made in dailyfruit-ops (`supabase/functions/dispatch/`); the Apps
   Script project is frozen.
+
+## Cape Town History (build-2026-12-02-01)
+
+Cape Town screen > **History**: pick a day (yesterday by default, Day before / Day after buttons) and see every Cape Town
+truck trip that day - drivers, when it left and came back, last delivery, each stop in route order with its delivered time,
+who delivered it and the empty trays collected, the stops not delivered, and the problems reported. Clickable tiles
+(deliveries done, trips, trips with stops not delivered, problems) filter the list. Server: `cptGetDayHistory(date)`
+(Supabase Edge Function `dispatch`, repo dailyfruit-ops); days older than 14 days come from the archive, and tray
+deliveries whose Zoho stop list is gone are rebuilt from the drivers' delivery logs.

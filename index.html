@@ -1115,6 +1115,7 @@
           <button data-ctab="trays" onclick="showCptTab('trays')">Trays</button>
           <button data-ctab="trucks" onclick="showCptTab('trucks')">Trucks</button>
           <button data-ctab="drivers" onclick="showCptTab('drivers')">Drivers</button>
+          <button data-ctab="history" onclick="showCptTab('history')">History</button>
         </div>
       </div>
       <div class="actions">
@@ -1157,6 +1158,19 @@
           </div>
         </div>
         <div class="card" id="cpt-trucks"></div>
+      </div>
+      <!-- Cape Town History (build-2026-12-02-01): any past day's trips, from the archive for older days. -->
+      <div class="cpt-pane" data-ctab="history" style="display:none;">
+        <div class="card">
+          <div class="row-inline" style="align-items:center;">
+            <strong>Day</strong>
+            <input type="date" id="cpt-history-date" onchange="loadCptTab()" style="max-width:190px;">
+            <button class="btn btn-secondary" onclick="cptHistoryStep(-1)">◀ Day before</button>
+            <button class="btn btn-secondary" onclick="cptHistoryStep(1)">Day after ▶</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;" id="cpt-history-tiles"></div>
+        <div id="cpt-history"></div>
       </div>
       <div class="cpt-pane" data-ctab="drivers" style="display:none;">
         <div class="card">
@@ -1480,11 +1494,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-01-03';
+  var BUILD_VERSION = 'build-2026-12-02-01';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-01.3';
+  var SITE_VERSION = '2026-12-02.1';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -1677,7 +1691,7 @@
     listOpenDriverReports: true, listDriverReportsForDate: true, setDriverReportStatus: true,
     // Cape Town (build-2026-11-26-01): reads, a pull that replaces the same
     // rows, and picking the same truck / starting the route again change nothing.
-    cptGetDashboard: true, cptGetSettings: true, cptRefreshTrays: true, driverPickTruck: true, driverStartRoute: true
+    cptGetDashboard: true, cptGetSettings: true, cptGetDayHistory: true, cptRefreshTrays: true, driverPickTruck: true, driverStartRoute: true
   };
   // Delays before each automatic retry (~0.8s, then ~2s later) - short
   // enough that a genuinely transient hiccup (see callApiAttempt_'s comment
@@ -5667,6 +5681,20 @@
         document.getElementById('cpt-reports-empty').style.display = list.length ? 'none' : '';
         document.getElementById('cpt-tab-count-reports').textContent = list.length ? String(list.length) : '';
       }).catch(cptFail_(silent));
+    } else if (cptTab === 'history') {
+      var di = document.getElementById('cpt-history-date');
+      var today = todayDateInputValue();
+      if (!di.value) {
+        var y = new Date(); y.setDate(y.getDate() - 1);
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        di.value = y.getFullYear() + '-' + pad(y.getMonth() + 1) + '-' + pad(y.getDate());
+      }
+      di.max = today;
+      document.getElementById('cpt-history').innerHTML = '<div class="hint">Loading ' + escapeHtml(formatDateForDisplay(di.value)) + '...</div>';
+      callApi('cptGetDayHistory', [di.value], opts).then(function (data) {
+        cptHistData = data; cptHistFilter = 'all';
+        renderCptHistory();
+      }).catch(cptFail_(silent));
     } else if (cptTab === 'trays') {
       callApi('getTrayRoster', ['Cpt'], opts).then(function (data) {
         trayRosterData = data;
@@ -5782,6 +5810,75 @@
           (editing ? '<div class="reorder-btns"><button ' + (i === 0 ? 'disabled' : '') + ' onclick="moveCptWaitStop(' + tid + ', ' + i + ', -1)">▲</button>' +
             '<button ' + (i === list.length - 1 ? 'disabled' : '') + ' onclick="moveCptWaitStop(' + tid + ', ' + i + ', 1)">▼</button></div>' : '') + '</div>';
       }).join('') + '</div>';
+  }
+
+  // ------------------------------------------------------------------
+  // CAPE TOWN HISTORY (build-2026-12-02-01): one past day's trips.
+  // ------------------------------------------------------------------
+  var cptHistData = null, cptHistFilter = 'all', cptHistOpen = {};
+  function cptHistoryStep(days) {
+    var di = document.getElementById('cpt-history-date');
+    var p = (di.value || todayDateInputValue()).split('-').map(Number);
+    var d = new Date(p[0], p[1] - 1, p[2] + days);
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var v = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    if (v > todayDateInputValue()) return;
+    di.value = v;
+    loadCptTab();
+  }
+  function setCptHistFilter(f) { cptHistFilter = cptHistFilter === f ? 'all' : f; renderCptHistory(); }
+  function toggleCptHist(id) { cptHistOpen[id] = !cptHistOpen[id]; renderCptHistory(); }
+  function renderCptHistory() {
+    var d = cptHistData;
+    if (!d) return;
+    var trips = d.trips || [];
+    var stops = trips.reduce(function (n, t) { return n + t.stopCount; }, 0);
+    var done = trips.reduce(function (n, t) { return n + t.deliveredCount; }, 0);
+    var problems = trips.reduce(function (n, t) { return n + (t.reports || []).length; }, 0);
+    var short = trips.filter(function (t) { return t.deliveredCount < t.stopCount; }).length;
+    var tile = function (key, value, label, alert) {
+      return '<div class="stat-tile stat-tile-clickable' + (cptHistFilter === key ? ' stat-tile-selected' : '') + (alert && value ? ' stat-alert' : '') +
+        '" onclick="setCptHistFilter(\'' + key + '\')"><div class="stat-value">' + value + '</div><div class="stat-label">' + escapeHtml(label) + '</div></div>';
+    };
+    document.getElementById('cpt-history-tiles').innerHTML = !trips.length ? '' :
+      tile('all', done + ' / ' + stops, 'tray deliveries done') +
+      tile('trips', trips.length, 'truck trips') +
+      tile('short', short, 'trips with stops not delivered', true) +
+      tile('problems', problems, 'problems reported', true);
+    var shown = trips.filter(function (t) {
+      if (cptHistFilter === 'short') return t.deliveredCount < t.stopCount;
+      if (cptHistFilter === 'problems') return (t.reports || []).length > 0;
+      return true;
+    });
+    var el = document.getElementById('cpt-history');
+    if (!trips.length) { el.innerHTML = '<div class="card"><div class="empty">No Cape Town trucks went out on ' + escapeHtml(formatDateForDisplay(d.date)) + '.</div></div>'; return; }
+    el.innerHTML = '<div class="card">' + shown.map(function (t) {
+      var open = !!cptHistOpen[t.sessionId];
+      var pct = t.stopCount ? Math.round(100 * t.deliveredCount / t.stopCount) : 0;
+      var times = [t.dispatchedAt ? 'Left ' + formatTime(t.dispatchedAt) : 'Never started', t.returnedAt ? 'back ' + formatTime(t.returnedAt) : '',
+        t.lastDeliveredAt ? 'last delivery ' + formatTime(t.lastDeliveredAt) : ''].filter(Boolean).join(' · ');
+      var list = t.routeStops || [];
+      var body = !open ? '' : '<div class="live-trip-body">' +
+        (list.length ? list.map(function (st, i) {
+          var cp = customerParts_(st.customer);
+          return '<div class="dash-order-row"><div><div>' + escapeHtml((i + 1) + '. ' + cp.name) + '</div>' +
+            (st.detail ? '<div class="hint">' + escapeHtml(st.detail) + '</div>' : '') +
+            (st.collected ? '<div class="hint">Empty trays collected: ' + escapeHtml(trayCountText_(st.collected, 'none')) + '</div>' : '') + '</div>' +
+            (st.deliveredAt ? '<span class="badge badge-complete">Delivered ' + formatTime(st.deliveredAt) + (st.deliveredBy ? ' · ' + escapeHtml(st.deliveredBy) : '') + '</span>'
+              : '<span class="badge badge-pack-overdue">Not delivered</span>') + '</div>';
+        }).join('') : '<div class="hint">No stops recorded on this trip.</div>') +
+        ((t.reports || []).length ? '<div style="font-weight:600; margin-top:10px;">Reported from the road</div>' + t.reports.map(function (r) {
+          return '<div class="hint" style="padding:3px 0;">' + formatTime(r.loggedAt) + ' - ' + escapeHtml(r.category) + (r.customer ? ' (' + escapeHtml(customerParts_(r.customer).name) + ')' : '') +
+            (r.note ? ': ' + escapeHtml(r.note) : '') + (r.by ? ' - ' + escapeHtml(r.by) : '') + ' ' + reportStatusBadge_(r) + '</div>';
+        }).join('') : '') + '</div>';
+      return '<div class="live-trip"><div class="live-trip-head" onclick="toggleCptHist(' + jsStrAttr_(t.sessionId) + ')"><div style="flex:1;">' +
+        '<div><strong>' + escapeHtml(t.truckName) + (t.tripNumber > 1 ? ' (Trip ' + t.tripNumber + ')' : '') + '</strong>' +
+          ((t.reports || []).length ? ' <span class="badge badge-pack-overdue">' + t.reports.length + ' problem' + (t.reports.length === 1 ? '' : 's') + '</span>' : '') + '</div>' +
+        '<div class="hint">' + escapeHtml(t.drivers || 'No driver') + '</div>' +
+        '<div class="hint">' + escapeHtml(times) + ' · ' + t.deliveredCount + ' of ' + t.stopCount + ' delivered</div>' +
+        '<div class="live-bar"><div style="width:' + pct + '%;"></div></div>' +
+        '</div><span class="hint">' + (open ? '▲' : '▼') + '</span></div>' + body + '</div>';
+    }).join('') + (shown.length ? '' : '<div class="empty">No trips in this group.</div>') + '</div>';
   }
 
   function cptVehicleOptions_(selected) {

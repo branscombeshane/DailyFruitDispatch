@@ -2582,3 +2582,14 @@ The Zoho tray stop list (TrayStops) still holds only the last 14 days, but every
 archive as they leave it (once each), so Cape Town History shows any older day in full: the trays ordered per stop and the
 stops nobody delivered, not only the logged deliveries. Days that left the list before 2 Dec 2026 were not kept (for those,
 History still rebuilds the delivered stops from the drivers' logs).
+
+## "Other" late reason, daily late e-mail, styled times (build-2026-12-02-04)
+
+- **Other:** the checker's "This truck is leaving late" picker has "Other (type what happened)" at the bottom; they must
+  type a few words, recorded as "Other: <note>" (no orders to tick). Trucks Leaving Late counts them together as "Other".
+- **Daily late-truck e-mail:** at 12:00 every day (server job `lateReport`), if any Johannesburg truck's first trip left after
+  the leave-by time, or hasn't left yet, an e-mail lists them: time left, minutes late, reason (and orders), driver, who
+  dispatched it. Nothing late = no e-mail. Recipients: Admin > Settings > Late Reasons > "Daily late-truck e-mail"
+  (default luke@dailyfruit.co.za; several separated by commas). Sent by the Dispatch server through Resend, sender
+  "Alerts - Daily Fruit".
+- The leave-by time boxes and the e-mail box now use the app's normal input style.

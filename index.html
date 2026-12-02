@@ -218,7 +218,7 @@
        rather than one screen at a time. textarea folded into the same rule
        (previously a scoped copy just for the old Non-Order Dispatch modal,
        now shared by the Add Job modal's instructions box too). */
-    input[type=text], input[type=password], input[type=number], input[type=tel], select, textarea {
+    input[type=text], input[type=password], input[type=number], input[type=tel], input[type=email], select, textarea {
       width: 100%; padding: 14px; font-size: 16px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px;
       font-family: inherit; background: #fff; color: var(--text);
     }
@@ -324,6 +324,9 @@
       padding: 10px 12px; font-size: 15px; border: 1px solid var(--border); border-radius: 8px;
     }
     .date-viewing-row .btn { padding: 10px 16px; font-size: 15px; }
+    /* Leave-by times (build-2026-12-02-04): same look as the date boxes. */
+    .time-field { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 13px; font-weight: 600; color: var(--grey); }
+    .time-field input[type=time] { width: 140px; margin-bottom: 0; padding: 10px 12px; font-size: 15px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: #fff; }
 
     /* --- Admin dashboard --- */
     .stat-tile { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; min-width: 120px; flex: 1; }
@@ -1024,6 +1027,10 @@
         <div class="hint" style="margin-bottom:6px;">Management will follow these up with night shift.</div>
         <div id="late-reason-orders-list" style="max-height:220px; overflow-y:auto;"></div>
       </div>
+      <div id="late-reason-other" style="display:none; margin-top:8px;">
+        <div style="font-weight:600; font-size:14px; margin-bottom:6px;">What happened?</div>
+        <textarea id="late-reason-other-text" rows="3" maxlength="200" placeholder="e.g. Tyre puncture on the N1" oninput="document.getElementById('late-reason-error').textContent = ''" style="width:100%; padding:10px; font-size:15px; border:1px solid var(--border); border-radius:8px; box-sizing:border-box;"></textarea>
+      </div>
       <div class="error" id="late-reason-error"></div>
       <button class="btn btn-primary btn-block" style="margin:10px 0;" onclick="submitLateReason()">Continue</button>
       <button class="btn btn-secondary btn-block" onclick="closeLateReasonModal()">Cancel</button>
@@ -1426,12 +1433,22 @@
           <h3 style="margin-top:0;">Late after</h3>
           <p class="hint" style="margin-top:0;">A truck's first trip counts as late (late-reason prompt, Trucks Leaving Late, red "Late leaving" badge) when it leaves after this time on that day. "Cutting it close" shows from 45 minutes before.</p>
           <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
-            <label style="margin:0;">Mon - Fri<br><input type="time" id="late-cutoff-weekday" style="width:120px;"></label>
-            <label style="margin:0;">Saturday<br><input type="time" id="late-cutoff-saturday" style="width:120px;"></label>
-            <label style="margin:0;">Sunday<br><input type="time" id="late-cutoff-sunday" style="width:120px;"></label>
+            <label class="time-field">Mon - Fri<input type="time" id="late-cutoff-weekday"></label>
+            <label class="time-field">Saturday<input type="time" id="late-cutoff-saturday"></label>
+            <label class="time-field">Sunday<input type="time" id="late-cutoff-sunday"></label>
             <button class="btn btn-primary" onclick="saveLateCutoffsUi()">Save times</button>
           </div>
           <div class="hint" id="late-cutoff-status"></div>
+        </div>
+        <!-- Daily late-truck e-mail (build-2026-12-02-04) -->
+        <div class="card">
+          <h3 style="margin-top:0;">Daily late-truck e-mail</h3>
+          <p class="hint" style="margin-top:0;">At 12:00 every day, if any Johannesburg truck's first trip left after the time above (or hasn't left yet), an e-mail lists them with the reason given. No e-mail on days with nothing late. Several addresses: separate them with commas.</p>
+          <div class="row-inline">
+            <input type="email" id="late-report-email" placeholder="luke@dailyfruit.co.za" autocomplete="off">
+            <button class="btn btn-primary" onclick="saveLateReportEmailUi()">Save</button>
+          </div>
+          <div class="hint" id="late-report-status"></div>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Add late reason</h3>
@@ -1494,11 +1511,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-02-03';
+  var BUILD_VERSION = 'build-2026-12-02-04';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-02.2';
+  var SITE_VERSION = '2026-12-02.3';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -4612,10 +4629,13 @@
     var select = document.getElementById('late-reason-select');
     select.innerHTML = '<option value="">- Pick a reason -</option>' + reasons.map(function (r) {
       return '<option value="' + escapeHtml(r.name) + '">' + escapeHtml(r.name) + '</option>';
-    }).join('');
+    }).join('') + '<option value="__other">Other (type what happened)</option>';
     // Asked again (e.g. reason picked but no order ticked) - keep what
     // they already chose rather than making them start over.
-    select.value = state.dispatchLateReason || '';
+    var prev = state.dispatchLateReason || '';
+    var prevOther = /^other\s*:/i.test(prev);
+    select.value = prevOther ? '__other' : prev;
+    document.getElementById('late-reason-other-text').value = prevOther ? prev.replace(/^other\s*:\s*/i, '') : '';
     document.getElementById('late-reason-orders-list').innerHTML = lateReasonPrompt.orders.map(function (o) {
       var checked = (state.dispatchLateReasonOrders || []).indexOf(String(o.orderId)) !== -1;
       return '<label class="switch-label" style="display:flex; gap:8px; padding:6px 0; border-top:1px solid var(--border);">' +
@@ -4638,12 +4658,20 @@
 
   function onLateReasonChange() {
     document.getElementById('late-reason-orders').style.display = selectedLateReasonNeedsOrders_() ? '' : 'none';
+    var other = document.getElementById('late-reason-select').value === '__other';
+    document.getElementById('late-reason-other').style.display = other ? '' : 'none';
+    if (other) document.getElementById('late-reason-other-text').focus();
   }
 
   function submitLateReason() {
     var reason = document.getElementById('late-reason-select').value;
     var errorEl = document.getElementById('late-reason-error');
     if (!reason) { errorEl.textContent = 'Pick a reason first.'; return; }
+    if (reason === '__other') { // "Other" (build-2026-12-02-04): sent as "Other: <note>"
+      var note = document.getElementById('late-reason-other-text').value.replace(/\s+/g, ' ').trim();
+      if (note.length < 3) { errorEl.textContent = 'Type what happened (a few words).'; return; }
+      reason = 'Other: ' + note;
+    }
     var orderIds = [];
     if (selectedLateReasonNeedsOrders_()) {
       document.querySelectorAll('.late-reason-order-cb:checked').forEach(function (cb) { orderIds.push(cb.value); });
@@ -5061,6 +5089,7 @@
       document.getElementById('late-cutoff-weekday').value = c.LateCutoffWeekday;
       document.getElementById('late-cutoff-saturday').value = c.LateCutoffSaturday;
       document.getElementById('late-cutoff-sunday').value = c.LateCutoffSunday;
+      if (c.LateReportEmail !== undefined) document.getElementById('late-report-email').value = c.LateReportEmail;
     }).catch(function (err) {
       if (err && /Unknown action/.test(err.message || '')) document.getElementById('late-cutoff-status').textContent = 'Needs the latest server update.';
     });
@@ -5072,6 +5101,16 @@
     callApi('saveLateCutoffs', [v('late-cutoff-weekday'), v('late-cutoff-saturday'), v('late-cutoff-sunday')]).then(function (c) {
       status.textContent = 'Saved: Mon-Fri ' + c.LateCutoffWeekday + ', Saturday ' + c.LateCutoffSaturday + ', Sunday ' + c.LateCutoffSunday + '.';
     }).catch(function (err) { status.textContent = (err && err.message) || 'Could not save.'; });
+  }
+
+  function saveLateReportEmailUi() {
+    var status = document.getElementById('late-report-status');
+    callApi('saveLateReportEmail', [document.getElementById('late-report-email').value]).then(function (c) {
+      document.getElementById('late-report-email').value = c.LateReportEmail;
+      status.textContent = 'Saved: the daily e-mail goes to ' + c.LateReportEmail + '.';
+    }).catch(function (err) {
+      status.textContent = err && /Unknown action/.test(err.message || '') ? 'Needs the latest server update.' : ((err && err.message) || 'Could not save.');
+    });
   }
 
   function loadLateReasons() {

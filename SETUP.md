@@ -2575,3 +2575,10 @@ who delivered it and the empty trays collected, the stops not delivered, and the
 (deliveries done, trips, trips with stops not delivered, problems) filter the list. Server: `cptGetDayHistory(date)`
 (Supabase Edge Function `dispatch`, repo dailyfruit-ops); days older than 14 days come from the archive, and tray
 deliveries whose Zoho stop list is gone are rebuilt from the drivers' delivery logs.
+
+## Tray stop list archived (build-2026-12-02-02, server only)
+
+The Zoho tray stop list (TrayStops) still holds only the last 14 days, but every past day's stops are now copied to the
+archive as they leave it (once each), so Cape Town History shows any older day in full: the trays ordered per stop and the
+stops nobody delivered, not only the logged deliveries. Days that left the list before 2 Dec 2026 were not kept (for those,
+History still rebuilds the delivered stops from the drivers' logs).

@@ -552,6 +552,9 @@
         <input type="text" id="login-name" autocomplete="off" placeholder="Your name (drivers: e.g. SteveR)">
         <label>PIN</label>
         <input type="password" id="login-pin" inputmode="numeric" placeholder="PIN">
+        <label class="switch-label" style="display:flex; gap:8px; align-items:center; margin:4px 0 8px; font-weight:400;">
+          <input type="checkbox" id="login-remember" checked> Keep me signed in on this device
+        </label>
         <div class="error" id="login-error"></div>
         <button class="btn btn-primary btn-block" onclick="doLogin()">Sign in</button>
       </div>
@@ -831,7 +834,7 @@
         <div class="title">My deliveries</div>
         <div class="sub" id="driver-user-name"></div>
       </div>
-      <div class="actions"><button onclick="loadDriverTrips()">Refresh</button><button onclick="logout()">Log out</button></div>
+      <div class="actions"><button onclick="loadDriverTrips()">Refresh</button><button onclick="openPinModal(false)">Change PIN</button><button onclick="logout()">Log out</button></div>
     </div>
     <div class="content">
       <!-- Search my stops (build-2026-11-17-04): filters on the phone, no server call. -->
@@ -1018,6 +1021,23 @@
   <!-- Late dispatch reason (build-2026-11-09-01) - shown when the server
        says this truck's first trip of the day is leaving after 07:00. The
        choices come from Admin > Settings > Late Reasons. -->
+  <!-- Choose / change your PIN (build-2026-12-04-03) -->
+  <div class="modal-backdrop" id="pin-modal">
+    <div class="modal" style="max-width:420px;">
+      <h3 style="margin-top:0;" id="pin-modal-title">Choose your own PIN</h3>
+      <p class="hint" id="pin-modal-intro" style="margin-top:0;"></p>
+      <label id="pin-current-label">PIN you have now</label>
+      <input type="password" id="pin-current" inputmode="numeric" autocomplete="current-password">
+      <label>New PIN (4 to 8 numbers)</label>
+      <input type="password" id="pin-new" inputmode="numeric" autocomplete="new-password">
+      <label>New PIN again</label>
+      <input type="password" id="pin-new2" inputmode="numeric" autocomplete="new-password">
+      <div class="error" id="pin-error"></div>
+      <button class="btn btn-primary btn-block" style="margin:10px 0;" onclick="savePinChange()">Save my PIN</button>
+      <button class="btn btn-secondary btn-block" id="pin-cancel-btn" onclick="closePinModal()">Cancel</button>
+    </div>
+  </div>
+
   <!-- Driver notes (build-2026-12-04-01): dispatchers' private record per driver. -->
   <div class="modal-backdrop" id="driver-notes-modal">
     <div class="modal" style="max-width:720px;">
@@ -1532,11 +1552,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-04-02';
+  var BUILD_VERSION = 'build-2026-12-04-03';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-04.2';
+  var SITE_VERSION = '2026-12-04.3';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -1729,7 +1749,7 @@
     listOpenDriverReports: true, listDriverReportsForDate: true, setDriverReportStatus: true,
     // Cape Town (build-2026-11-26-01): reads, a pull that replaces the same
     // rows, and picking the same truck / starting the route again change nothing.
-    cptGetDashboard: true, cptGetSettings: true, cptGetDayHistory: true, listDriverNotes: true, addDriverNote: true, deleteDriverNote: true, cptRefreshTrays: true, driverPickTruck: true, driverStartRoute: true
+    cptGetDashboard: true, cptGetSettings: true, cptGetDayHistory: true, whoAmI: true, signOut: true, listDriverNotes: true, addDriverNote: true, deleteDriverNote: true, cptRefreshTrays: true, driverPickTruck: true, driverStartRoute: true
   };
   // Delays before each automatic retry (~0.8s, then ~2s later) - short
   // enough that a genuinely transient hiccup (see callApiAttempt_'s comment
@@ -1806,6 +1826,7 @@
   // failing the same way leaves the login screen (and its message) alone.
   function handleAuthLost_(err) {
     if (!state.auth) return;
+    saveToken_('', false); // the kept sign-in no longer works
     showLogin();
     document.getElementById('login-error').textContent = (err && err.message) || 'Please sign in again.';
   }
@@ -1910,7 +1931,7 @@
     pendingFlagItemId: null,
     dispatchLateReason: '', // late reason picked for the dispatch in progress - see showLateReasonModal
     dispatchLateReasonOrders: [], // OrderIDs picked for a reason with "Pick order(s)" ticked
-    auth: null,           // { name, pin } - sent with every API call (see callApiAttempt_); memory only, never stored
+    auth: null,           // { token } since build-2026-12-04-03 (older servers: { name, pin }) - sent with every API call
     adminRole: null,      // null | 'admin' | 'dispatchManager' - which role got them into screen-admin
     role: null            // the signed-in user's actual role: 'Admin' | 'Dispatch Manager' | 'Checker'
   };
@@ -1948,7 +1969,19 @@
     showScreen('screen-login');
   }
 
-  function logout() { showLogin(); }
+  // Sign-in tokens (build-2026-12-04-03): "Keep me signed in" keeps the token (never the PIN) in this browser's
+  // localStorage for 30 days; Log out ends it on the server too.
+  var TOKEN_KEY = 'dsp_token';
+  function savedToken_() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
+  function saveToken_(token, remember) {
+    try { if (remember && token) localStorage.setItem(TOKEN_KEY, token); else localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+  }
+  function logout() {
+    var a = state.auth;
+    saveToken_('', false);
+    if (a && a.token) callApi('signOut', [a.token], { silent: true }).catch(function () {});
+    showLogin();
+  }
 
   // ------------------------------------------------------------------
   // LOGIN
@@ -1962,9 +1995,21 @@
     }
     // One login for everyone - what happens next depends entirely on the
     // matched user's role, not on which button was tapped.
-    callApi('authenticateUser', [name, pin]).then(function (res) {
+    var remember = document.getElementById('login-remember').checked;
+    callApi('authenticateUser', [name, pin, remember]).then(function (res) {
       if (!res.ok) { document.getElementById('login-error').textContent = res.error; return; }
-      state.auth = { name: name, pin: pin };
+      // A token from the server (build-2026-12-04-03); an older server gives none, then name + PIN as before.
+      state.auth = res.token ? { token: res.token } : { name: name, pin: pin };
+      saveToken_(res.token, remember);
+      document.getElementById('login-pin').value = '';
+      routeSignedIn_(res, pin);
+    }).catch(showFatalError);
+  }
+
+  // Where a signed-in user lands (sign-in, or re-opening the app with a kept token).
+  function routeSignedIn_(res, typedPin) {
+    if (res.mustChangePin) { openPinModal(true, function () { routeSignedIn_({ user: res.user, driverTrips: res.driverTrips }); }, typedPin); return; }
+    (function () {
       state.role = res.user.role;
       // Both Admin and Dispatch Manager need a truck-checking identity to
       // go back to - Admin lands on the full Admin area first, but can
@@ -1980,7 +2025,55 @@
       if (res.user.role === 'Driver') { showDriverHome(res.driverTrips); return; }
       if (res.user.role === 'Cape Town Manager') { showCpt(); return; }
       goToTrucks();
-    }).catch(showFatalError);
+    })();
+  }
+
+  // Choose / change your own PIN (build-2026-12-04-03). required = a driver still on their starting PIN (no Cancel).
+  var pinModalDone = null;
+  function openPinModal(required, done, knownPin) {
+    pinModalDone = done || null;
+    ['pin-current', 'pin-new', 'pin-new2'].forEach(function (id) { document.getElementById(id).value = ''; });
+    // Just typed at sign-in: not asked again.
+    document.getElementById('pin-current').value = knownPin || '';
+    document.getElementById('pin-current').style.display = knownPin ? 'none' : '';
+    document.getElementById('pin-current-label').style.display = knownPin ? 'none' : '';
+    document.getElementById('pin-error').textContent = '';
+    document.getElementById('pin-modal-title').textContent = required ? 'Choose your own PIN' : 'Change your PIN';
+    document.getElementById('pin-modal-intro').textContent = required
+      ? 'You are still using the PIN you were given (your employee number). Choose your own PIN now - only you should know it.'
+      : 'Your new PIN works on every device; other devices signed in as you will need to sign in again.';
+    document.getElementById('pin-cancel-btn').style.display = required ? 'none' : '';
+    document.getElementById('pin-modal').classList.add('active');
+  }
+  function closePinModal() { document.getElementById('pin-modal').classList.remove('active'); }
+  function savePinChange() {
+    var cur = document.getElementById('pin-current').value.trim(), n1 = document.getElementById('pin-new').value.trim(), n2 = document.getElementById('pin-new2').value.trim();
+    var err = document.getElementById('pin-error');
+    if (!cur) { err.textContent = 'Enter the PIN you have now.'; return; }
+    if (!/^[0-9]{4,8}$/.test(n1)) { err.textContent = 'Your new PIN must be 4 to 8 numbers.'; return; }
+    if (n1 !== n2) { err.textContent = 'The two new PINs are not the same.'; return; }
+    var remember = !!savedToken_();
+    callApi('changeMyPin', [cur, n1, remember]).then(function (r) {
+      state.auth = { token: r.token };
+      saveToken_(r.token, remember);
+      closePinModal();
+      var done = pinModalDone; pinModalDone = null;
+      if (done) done(); else alert('Your PIN is changed.');
+    }).catch(function (e) { err.textContent = (e && e.message) || String(e); });
+  }
+
+  // Re-opening the app with a kept token: straight back in, no PIN (build-2026-12-04-03).
+  function resumeWithToken_(token) {
+    state.auth = { token: token };
+    document.getElementById('login-error').textContent = 'Signing you in...';
+    callApi('whoAmI', [], { silent: true }).then(function (res) {
+      document.getElementById('login-error').textContent = '';
+      routeSignedIn_(res);
+    }).catch(function (err) {
+      if (err && err.isAuthError) { saveToken_('', false); return; } // handleAuthLost_ already showed the sign-in screen
+      state.auth = null; // can't reach the server: keep the token, sign in by hand or reopen later
+      document.getElementById('login-error').textContent = 'Could not reach the server - sign in, or try again in a moment.';
+    });
   }
 
   // Admin and Dispatch Manager get the drag-and-drop Trucks board (morning
@@ -5009,9 +5102,17 @@
       // Editing your OWN name or PIN changes the credentials every later
       // call has to carry - keep them in step, or the very next call
       // would be rejected and sign you out.
-      if (isSelf && state.auth) {
+      if (isSelf && state.auth && !state.auth.token) {
         if (field === 'PIN') state.auth.pin = value;
         if (field === 'Name') { state.auth.name = String(value).trim(); state.checker.name = state.auth.name; }
+      }
+      if (isSelf && field === 'Name') state.checker.name = String(value).trim();
+      // With a token: a new PIN signs this login out everywhere, so sign this device back in with it.
+      if (isSelf && field === 'PIN' && state.auth && state.auth.token) {
+        var remember = !!savedToken_();
+        callApi('authenticateUser', [state.checker.name, value, remember]).then(function (res) {
+          if (res.ok && res.token) { state.auth = { token: res.token }; saveToken_(res.token, remember); }
+        }).catch(function () {});
       }
       loadUsers();
     }).catch(function (err) {
@@ -6981,10 +7082,15 @@
   (function () {
     var a = null;
     try { a = JSON.parse(sessionStorage.getItem('dsp_reauth') || 'null'); sessionStorage.removeItem('dsp_reauth'); } catch (e) { a = null; }
-    if (!a || !a.name || !a.pin) return;
-    document.getElementById('login-name').value = a.name;
-    document.getElementById('login-pin').value = a.pin;
-    doLogin();
+    if (a && a.token) { resumeWithToken_(a.token); return; }
+    if (a && a.name && a.pin) {
+      document.getElementById('login-name').value = a.name;
+      document.getElementById('login-pin').value = a.pin;
+      doLogin();
+      return;
+    }
+    var kept = savedToken_();
+    if (kept) resumeWithToken_(kept);
   })();
 </script>
 </body>

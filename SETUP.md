@@ -2609,3 +2609,16 @@ any. Server: `listDriverNotes`, `addDriverNote`, `deleteDriverNote` (Supabase `d
 The 12:00 e-mail (Admin > Settings > Late Reasons) now also lists the Johannesburg driver notes written in the last 24
 hours (driver, what it's about, when, who, the note), so every note reaches Luke once. It goes out on days with notes even
 if no truck was late; no e-mail only when nothing was late and nothing was noted. Cape Town notes are not included.
+
+## Stay signed in, drivers choose their own PIN, faster reads (build-2026-12-04-03)
+
+- **Sign-in token:** signing in gives the device a token; the page keeps the token, never the PIN. "Keep me signed in on
+  this device" (ticked by default) keeps it in this browser for 30 days from last use (otherwise 12 hours), so drivers and
+  tablets open straight into the app. A PIN change (by the person or an Admin), deactivating the person, or **Log out** ends
+  it. Older pages keep working with name + PIN.
+- **Own PIN:** a driver still on the PIN they were given (their employee number; Cape Town padded to 4 digits) must choose
+  their own PIN straight after signing in (4-8 numbers, not their employee number, not 1111/1234-type PINs). Drivers also
+  have a **Change PIN** button. Admin can still reset any PIN (Admin > Settings > Drivers / Users).
+- **Faster under load:** the server runs reads (board refresh, driver screen, dashboard, Cape Town screens, history...)
+  without waiting for each other; only saves queue. A read that needs to save something after all simply runs again in
+  the queue.

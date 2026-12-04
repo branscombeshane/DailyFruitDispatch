@@ -601,6 +601,7 @@
         <div class="sub" id="board-user-name"></div>
       </div>
       <div class="actions">
+        <button onclick="openDriverNotes()">Driver notes</button>
         <button onclick="backToAdminArea()" id="board-dashboard-btn">Dashboard</button>
         <button onclick="goToSettings()" id="board-settings-btn" style="display:none;">Settings</button>
         <button onclick="logout()">Log out</button>
@@ -1017,6 +1018,24 @@
   <!-- Late dispatch reason (build-2026-11-09-01) - shown when the server
        says this truck's first trip of the day is leaving after 07:00. The
        choices come from Admin > Settings > Late Reasons. -->
+  <!-- Driver notes (build-2026-12-04-01): dispatchers' private record per driver. -->
+  <div class="modal-backdrop" id="driver-notes-modal">
+    <div class="modal" style="max-width:720px;">
+      <h3 style="margin-top:0;">Driver notes <span class="hint" id="dn-branch"></span></h3>
+      <p class="hint" style="margin-top:0;">A private record of issues and good work per driver. Drivers never see these. Notes can't be changed later; the writer can delete their own note on the same day.</p>
+      <select id="dn-driver" onchange="dnPick(this.value)" style="width:100%; padding:10px; font-size:15px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px;"></select>
+      <div id="dn-add" style="display:none; border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+        <div style="font-weight:600; margin-bottom:6px;">Add a note</div>
+        <select id="dn-category" style="width:100%; padding:10px; font-size:15px; border:1px solid var(--border); border-radius:8px; margin-bottom:6px;"></select>
+        <textarea id="dn-text" rows="3" maxlength="1000" placeholder="What happened? e.g. Came in at 05:40, trucks leave at 05:15" oninput="document.getElementById('dn-error').textContent = ''"></textarea>
+        <button class="btn btn-primary" style="margin-top:6px;" onclick="dnSave()">Save note</button>
+      </div>
+      <div class="error" id="dn-error"></div>
+      <div id="dn-list" style="max-height:50vh; overflow-y:auto;"></div>
+      <button class="btn btn-secondary btn-block" style="margin-top:10px;" onclick="document.getElementById('driver-notes-modal').classList.remove('active')">Close</button>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="late-reason-modal">
     <div class="modal">
       <h3 style="margin-top:0;">This truck is leaving late</h3>
@@ -1127,6 +1146,7 @@
       </div>
       <div class="actions">
         <button onclick="loadCptTab()">Refresh</button>
+        <button onclick="openDriverNotes()">Driver notes</button>
         <button id="cpt-admin-btn" style="display:none;" onclick="enterAdminArea('admin')">Johannesburg</button>
         <button onclick="showLogin()">Log out</button>
       </div>
@@ -1201,6 +1221,7 @@
       <div class="actions">
         <button onclick="goToTrucks()" id="admin-trucks-btn" style="display:none;">Trucks</button>
         <button onclick="showCpt()" id="admin-cpt-btn" style="display:none;">Cape Town</button>
+        <button onclick="openDriverNotes()">Driver notes</button>
         <!-- Kept right next to Log out (not next to Dashboard above) so its
              position never shifts regardless of which section is active -
              see the matching board-settings-btn placement on the Trucks
@@ -1511,11 +1532,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-02-04';
+  var BUILD_VERSION = 'build-2026-12-04-01';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-02.3';
+  var SITE_VERSION = '2026-12-04.1';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -1708,7 +1729,7 @@
     listOpenDriverReports: true, listDriverReportsForDate: true, setDriverReportStatus: true,
     // Cape Town (build-2026-11-26-01): reads, a pull that replaces the same
     // rows, and picking the same truck / starting the route again change nothing.
-    cptGetDashboard: true, cptGetSettings: true, cptGetDayHistory: true, cptRefreshTrays: true, driverPickTruck: true, driverStartRoute: true
+    cptGetDashboard: true, cptGetSettings: true, cptGetDayHistory: true, listDriverNotes: true, addDriverNote: true, deleteDriverNote: true, cptRefreshTrays: true, driverPickTruck: true, driverStartRoute: true
   };
   // Delays before each automatic retry (~0.8s, then ~2s later) - short
   // enough that a genuinely transient hiccup (see callApiAttempt_'s comment
@@ -5918,6 +5939,72 @@
         '<div class="live-bar"><div style="width:' + pct + '%;"></div></div>' +
         '</div><span class="hint">' + (open ? '▲' : '▼') + '</span></div>' + body + '</div>';
     }).join('') + (shown.length ? '' : '<div class="empty">No trips in this group.</div>') + '</div>';
+  }
+
+  // ------------------------------------------------------------------
+  // DRIVER NOTES (build-2026-12-04-01)
+  // ------------------------------------------------------------------
+  var dnData = null;
+  function dnBranch_() { return cptScreenActive_() ? 'Cpt' : ''; }
+  function openDriverNotes() {
+    dnData = null;
+    document.getElementById('dn-error').textContent = '';
+    document.getElementById('dn-list').innerHTML = '<div class="hint">Loading...</div>';
+    document.getElementById('driver-notes-modal').classList.add('active');
+    dnLoad_('');
+  }
+  function dnLoad_(driverId) {
+    callApi('listDriverNotes', [driverId, dnBranch_()]).then(function (d) { dnData = d; dnRender_(); }).catch(function (err) {
+      document.getElementById('dn-list').innerHTML = '<div class="error">' + escapeHtml(err && /Unknown action/.test(err.message || '') ? 'Needs the latest server update.' : ((err && err.message) || String(err))) + '</div>';
+    });
+  }
+  function dnPick(id) { document.getElementById('dn-text').value = ''; dnLoad_(id); }
+  function dnRender_() {
+    var d = dnData;
+    document.getElementById('dn-branch').textContent = d.branch === 'Cpt' ? '(Cape Town)' : '(Johannesburg)';
+    var sel = document.getElementById('dn-driver');
+    sel.innerHTML = '<option value="">- All drivers: recent notes -</option>' + d.drivers.map(function (x) {
+      return '<option value="' + escapeHtml(x.id) + '">' + escapeHtml(x.name + (x.count ? ' (' + x.count + ' note' + (x.count === 1 ? '' : 's') + ')' : '') + (x.active ? '' : ' - inactive')) + '</option>';
+    }).join('');
+    sel.value = d.driverId || '';
+    var cat = document.getElementById('dn-category');
+    if (!cat.options.length) cat.innerHTML = '<option value="">- What is it about? -</option>' + d.categories.map(function (c) { return '<option>' + escapeHtml(c) + '</option>'; }).join('');
+    document.getElementById('dn-add').style.display = d.driverId ? '' : 'none';
+    var row = function (n) {
+      var good = n.category === 'Good work';
+      return '<div class="dash-order-row"><div><div><strong>' + escapeHtml(d.driverId ? n.category : n.driverName) + '</strong>' +
+        (d.driverId ? '' : ' <span class="badge ' + (good ? 'badge-complete' : 'badge-pending') + '">' + escapeHtml(n.category) + '</span>') + '</div>' +
+        '<div style="white-space:pre-wrap;">' + escapeHtml(n.note) + '</div>' +
+        '<div class="hint">' + escapeHtml(formatDateForDisplay(n.date)) + ' ' + escapeHtml(formatTime(n.at)) + (n.by ? ' - ' + escapeHtml(n.by) : '') + '</div></div>' +
+        (n.canDelete ? '<button class="btn btn-secondary" style="padding:6px 10px; font-size:13px;" onclick="dnDelete(' + jsStrAttr_(n.id) + ')">Delete</button>' : '') + '</div>';
+    };
+    var list = document.getElementById('dn-list');
+    if (d.driverId) {
+      list.innerHTML = d.notes.length ? d.notes.map(row).join('') : '<div class="hint">No notes on this driver yet.</div>';
+      return;
+    }
+    var noted = d.drivers.filter(function (x) { return x.count; });
+    list.innerHTML = (noted.length ? '<div style="font-weight:600; margin:4px 0;">Drivers with notes</div>' + noted.map(function (x) {
+        return '<div class="dash-order-row" style="cursor:pointer;" onclick="dnPick(' + jsStrAttr_(x.id) + ')"><div><strong>' + escapeHtml(x.name) + '</strong>' +
+          '<div class="hint">' + x.count + ' note' + (x.count === 1 ? '' : 's') + (x.recent !== x.count ? ', ' + x.recent + ' in the last 90 days' : '') + (x.last ? ' · last ' + escapeHtml(formatDateForDisplay(String(x.last).slice(0, 10))) : '') + '</div></div><span class="hint">Open ▸</span></div>';
+      }).join('') : '<div class="hint">No notes yet. Pick a driver above to add the first one.</div>') +
+      (d.notes.length ? '<div style="font-weight:600; margin:12px 0 4px;">Latest notes</div>' + d.notes.map(row).join('') : '');
+  }
+  function dnSave() {
+    var err = document.getElementById('dn-error');
+    var cat = document.getElementById('dn-category').value, text = document.getElementById('dn-text').value.trim();
+    if (!cat) { err.textContent = 'Pick what the note is about.'; return; }
+    if (text.length < 3) { err.textContent = 'Write the note (a few words at least).'; return; }
+    var rid = 'dn-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    callApi('addDriverNote', [rid, dnData.driverId, cat, text]).then(function () {
+      document.getElementById('dn-text').value = '';
+      document.getElementById('dn-category').value = '';
+      dnLoad_(dnData.driverId);
+    }).catch(function (e) { err.textContent = (e && e.message) || String(e); });
+  }
+  function dnDelete(id) {
+    if (!confirm('Delete this note?')) return;
+    callApi('deleteDriverNote', [id]).then(function () { dnLoad_(dnData.driverId); }).catch(function (e) { alert((e && e.message) || String(e)); });
   }
 
   function cptVehicleOptions_(selected) {

@@ -2593,3 +2593,13 @@ History still rebuilds the delivered stops from the drivers' logs).
   (default luke@dailyfruit.co.za; several separated by commas). Sent by the Dispatch server through Resend, sender
   "Alerts - Daily Fruit".
 - The leave-by time boxes and the e-mail box now use the app's normal input style.
+
+## Driver notes (build-2026-12-04-01)
+
+Dispatchers' request: a private record per driver of issues and good work. **Driver notes** button on the Trucks board
+top bar, the Admin bar and the Cape Town screen. Pick a driver, choose what it's about (Late for work, Attitude /
+behaviour, Vehicle / equipment, Customer complaint, Not a good fit, Good work, Other), write the note. With no driver
+picked: drivers with notes (most first) and the latest notes. Who: Admin, Dispatch Manager and Checker for Johannesburg
+drivers; Cape Town Manager for Cape Town drivers (Admin on the Cape Town screen sees Cape Town's). Drivers and Customer
+Care never see them (the server refuses). Notes can't be edited; the writer can delete their own on the same day, Admin
+any. Server: `listDriverNotes`, `addDriverNote`, `deleteDriverNote` (Supabase `dispatch`, sheet DriverNotes, kept for good).

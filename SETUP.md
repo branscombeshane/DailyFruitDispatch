@@ -2603,3 +2603,9 @@ picked: drivers with notes (most first) and the latest notes. Who: Admin, Dispat
 drivers; Cape Town Manager for Cape Town drivers (Admin on the Cape Town screen sees Cape Town's). Drivers and Customer
 Care never see them (the server refuses). Notes can't be edited; the writer can delete their own on the same day, Admin
 any. Server: `listDriverNotes`, `addDriverNote`, `deleteDriverNote` (Supabase `dispatch`, sheet DriverNotes, kept for good).
+
+## Driver notes in the daily e-mail (build-2026-12-04-02)
+
+The 12:00 e-mail (Admin > Settings > Late Reasons) now also lists the Johannesburg driver notes written in the last 24
+hours (driver, what it's about, when, who, the note), so every note reaches Luke once. It goes out on days with notes even
+if no truck was late; no e-mail only when nothing was late and nothing was noted. Cape Town notes are not included.

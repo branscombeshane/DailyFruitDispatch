@@ -1464,7 +1464,7 @@
         <!-- Daily late-truck e-mail (build-2026-12-02-04) -->
         <div class="card">
           <h3 style="margin-top:0;">Daily late-truck e-mail</h3>
-          <p class="hint" style="margin-top:0;">At 12:00 every day, if any Johannesburg truck's first trip left after the time above (or hasn't left yet), an e-mail lists them with the reason given. No e-mail on days with nothing late. Several addresses: separate them with commas.</p>
+          <p class="hint" style="margin-top:0;">At 12:00 every day: Johannesburg trucks whose first trip left after the time above (or hasn't left yet), with the reason given, and the driver notes written in the last 24 hours. No e-mail on days with nothing late and no notes. Several addresses: separate them with commas.</p>
           <div class="row-inline">
             <input type="email" id="late-report-email" placeholder="luke@dailyfruit.co.za" autocomplete="off">
             <button class="btn btn-primary" onclick="saveLateReportEmailUi()">Save</button>
@@ -1532,11 +1532,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-04-01';
+  var BUILD_VERSION = 'build-2026-12-04-02';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-04.1';
+  var SITE_VERSION = '2026-12-04.2';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's

@@ -701,6 +701,10 @@
         <div><div class="meta">Route</div><div class="name" id="ws-route-name">Not set - tap to add</div></div>
         <div>&rsaquo;</div>
       </div>
+      <!-- Change truck (build-2026-12-07-01, Julian): the loaded trip leaves on another truck - move the whole trip (or swap
+           two trips) instead of taking every invoice off and on again. -->
+      <div id="ws-truck-changes" class="hint" style="display:none; margin:-6px 0 10px;"></div>
+      <button class="btn btn-secondary btn-block" style="margin-bottom:16px;" onclick="openChangeTruckModal()">&#x1F69A; Change truck (wrong truck loaded?)</button>
 
       <div class="tabs">
         <button class="tab-btn active" id="tab-btn-trays" onclick="showWsTab('trays')">Fruit Trays</button>
@@ -1101,6 +1105,29 @@
   <!-- Truck already dispatched today - some trucks run more than one
        dispatch a day, so reopening one that's already been dispatched needs
        an explicit choice rather than silently resuming it. -->
+  <!-- Change truck (build-2026-12-07-01): pick the truck -> confirm -> (if that truck has trips today) swap or add. -->
+  <div class="modal-backdrop" id="change-truck-modal">
+    <div class="modal">
+      <h3 style="margin-top:0;">Change truck</h3>
+      <div id="ct-pick">
+        <div class="hint" style="margin-bottom:10px;">Which truck is this trip really going on? Everything on it moves: orders, what has been checked, trays, driver, route and jobs.</div>
+        <input type="text" id="ct-search" placeholder="Search truck..." oninput="renderChangeTruckList()" style="width:100%; margin-bottom:10px;">
+        <div id="ct-list" style="max-height:45vh; overflow-y:auto;"></div>
+      </div>
+      <div id="ct-confirm" style="display:none;">
+        <div id="ct-confirm-text" style="margin-bottom:16px;"></div>
+        <button class="btn btn-primary btn-block" style="margin-bottom:10px;" onclick="confirmChangeTruck()">Move the trip</button>
+        <button class="btn btn-secondary btn-block" style="margin-bottom:10px;" onclick="showChangeTruckStep('pick')">Back</button>
+      </div>
+      <div id="ct-choice" style="display:none;">
+        <div id="ct-choice-text" class="hint" style="margin-bottom:12px;"></div>
+        <div id="ct-choice-buttons"></div>
+        <button class="btn btn-secondary btn-block" style="margin-bottom:10px;" onclick="showChangeTruckStep('pick')">Back</button>
+      </div>
+      <button class="btn btn-secondary btn-block" onclick="closeChangeTruckModal()">Cancel</button>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="dispatch-choice-modal">
     <div class="modal">
       <h3 style="margin-top:0;">Already dispatched today</h3>
@@ -1552,11 +1579,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-04-03';
+  var BUILD_VERSION = 'build-2026-12-07-01';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-04.3';
+  var SITE_VERSION = '2026-12-07.1';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -3913,6 +3940,119 @@
   function renderTrip() {
     document.getElementById('ws-driver-name').textContent = formatDriversWithContacts(state.session.Driver, state.session.DriverContacts) || 'Not set - tap to add';
     document.getElementById('ws-route-name').textContent = state.session.Route || 'Not set - tap to add';
+    renderTruckChanges();
+  }
+
+  // ------------------------------------------------------------------
+  // CHANGE TRUCK (build-2026-12-07-01, Julian): the whole trip moves to the truck it really leaves on, or swaps with that
+  // truck's trip. Server: changeTripTruck (needs a choice when the other truck already has trips today).
+  // ------------------------------------------------------------------
+  function renderTruckChanges() {
+    var el = document.getElementById('ws-truck-changes');
+    var lines = String(state.session.TruckChanges || '').split('\n').filter(Boolean);
+    if (!lines.length) { el.style.display = 'none'; el.textContent = ''; return; }
+    el.innerHTML = lines.map(function (ln) {
+      var m = ln.match(/^(\S+) (.*) -> (.*?)(?: \((.*)\))?$/);
+      if (!m) return escapeHtml(ln);
+      return 'Moved from <strong>' + escapeHtml(m[2]) + '</strong> to <strong>' + escapeHtml(m[3]) + '</strong> at ' +
+        formatTime(m[1]) + (m[4] ? ' by ' + escapeHtml(m[4]) : '');
+    }).join('<br>');
+    el.style.display = '';
+  }
+
+  var changeTruckList = [];
+  var changeTruckTarget = null;
+
+  function showChangeTruckStep(step) {
+    ['pick', 'confirm', 'choice'].forEach(function (k) {
+      document.getElementById('ct-' + k).style.display = k === step ? '' : 'none';
+    });
+  }
+
+  function openChangeTruckModal() {
+    changeTruckTarget = null;
+    document.getElementById('ct-search').value = '';
+    document.getElementById('ct-list').innerHTML = '<div class="hint">Loading trucks...</div>';
+    showChangeTruckStep('pick');
+    document.getElementById('change-truck-modal').classList.add('active');
+    callApi('getTrucksForSelection', []).then(function (trucks) {
+      changeTruckList = (trucks || []).filter(function (t) { return t.ID !== state.session.TruckID; });
+      renderChangeTruckList();
+    }).catch(function (err) {
+      document.getElementById('ct-list').innerHTML = '<div class="hint" style="color:var(--red);">' + escapeHtml(String(err && err.message || err)) + '</div>';
+    });
+  }
+
+  function closeChangeTruckModal() {
+    document.getElementById('change-truck-modal').classList.remove('active');
+  }
+
+  function renderChangeTruckList() {
+    var q = document.getElementById('ct-search').value.trim().toLowerCase();
+    var list = changeTruckList.filter(function (t) {
+      return !q || (t.Name || '').toLowerCase().indexOf(q) !== -1 || (t.Registration || '').toLowerCase().indexOf(q) !== -1;
+    });
+    var el = document.getElementById('ct-list');
+    if (!list.length) { el.innerHTML = '<div class="hint">No other truck matches.</div>'; return; }
+    el.innerHTML = list.map(function (t) {
+      var trips = t.trips || [];
+      var open = trips.filter(function (tr) { return tr.status === 'In Progress'; }).length;
+      var note = !trips.length ? 'No trip today' :
+        (open ? 'Being loaded' : '') + (open && trips.length > open ? ', ' : '') +
+        (trips.length > open ? (trips.length - open) + ' dispatched' : '');
+      return '<div class="tile" style="margin-bottom:8px;" onclick="pickChangeTruck(\'' + escapeHtml(t.ID) + '\')">' +
+        '<div><div class="name">' + escapeHtml(t.Name) + '</div><div class="meta">' +
+        escapeHtml((t.Registration ? t.Registration + ' - ' : '') + note) + '</div></div><div>&rsaquo;</div></div>';
+    }).join('');
+  }
+
+  function pickChangeTruck(truckId) {
+    changeTruckTarget = changeTruckList.filter(function (t) { return t.ID === truckId; })[0] || null;
+    if (!changeTruckTarget) return;
+    var orders = (state.orderChecks || []).length;
+    document.getElementById('ct-confirm-text').innerHTML = 'Move this trip from <strong>' + escapeHtml(state.session.TruckName) +
+      '</strong> to <strong>' + escapeHtml(changeTruckTarget.Name) + '</strong>?<div class="hint" style="margin-top:6px;">' +
+      orders + ' order' + (orders === 1 ? '' : 's') + ', the trays, driver and route go with it. Nothing has to be checked again.</div>';
+    showChangeTruckStep('confirm');
+  }
+
+  function confirmChangeTruck() { runChangeTruck('', ''); }
+
+  function runChangeTruck(mode, swapSessionId) {
+    if (!changeTruckTarget) return;
+    callApi('changeTripTruck', [state.session.ID, changeTruckTarget.ID, mode, swapSessionId]).then(function (r) {
+      if (r && r.needsChoice) { showChangeTruckChoice(r); return; }
+      closeChangeTruckModal();
+      state.session = r.state.session;
+      state.orderChecks = r.state.orderChecks;
+      document.getElementById('ws-truck-name').textContent = state.session.TruckName;
+      renderTrip();
+      loadWorkspaceTrayStops();
+      refreshMyOrders();
+      alert(r.swapped
+        ? 'Swapped: this trip is now on ' + r.truckName + ', and ' + r.truckName + '\'s trip is now on ' + r.otherTruckName + '.'
+        : 'This trip is now on ' + r.truckName + '.');
+    }).catch(function (err) { alert(String(err && err.message || err)); });
+  }
+
+  function showChangeTruckChoice(r) {
+    document.getElementById('ct-choice-text').innerHTML = '<strong>' + escapeHtml(r.truckName) + '</strong> already has ' +
+      (r.trips.length === 1 ? 'a trip' : r.trips.length + ' trips') + ' today. Were the two trucks loaded the wrong way round? Then swap them.';
+    var html = r.trips.map(function (tr) {
+      var what = 'Trip ' + tr.tripNumber + ' - ' + (tr.status === 'In Progress' ? 'being loaded' : 'dispatched ' + formatTime(tr.dispatchedAt)) +
+        ' - ' + tr.orders + ' order' + (tr.orders === 1 ? '' : 's') + (tr.driver ? ' - ' + tr.driver : '');
+      return '<button class="btn btn-primary btn-block" style="margin-bottom:10px; white-space:normal; display:block;" onclick="runChangeTruck(\'swap\', \'' +
+        escapeHtml(tr.sessionId) + '\')">Swap with ' + escapeHtml(what) + '<div style="font-weight:400; font-size:13px;">(that trip goes onto ' +
+        escapeHtml(r.fromTruckName) + ')</div></button>';
+    }).join('');
+    if (r.canMove) {
+      html += '<button class="btn btn-secondary btn-block" style="margin-bottom:10px; white-space:normal;" onclick="runChangeTruck(\'move\', \'\')">' +
+        'Don\'t swap - add this trip to ' + escapeHtml(r.truckName) + ' as another trip</button>';
+    } else {
+      html += '<div class="hint" style="margin-bottom:10px;">A truck can only have one trip being loaded at a time, so they can only be swapped.</div>';
+    }
+    document.getElementById('ct-choice-buttons').innerHTML = html;
+    showChangeTruckStep('choice');
   }
 
   // Cache of the driver list as last loaded into the 3 dropdowns, keyed by
@@ -4104,7 +4244,7 @@
     var el = document.getElementById('ws-tray-stops');
     el.innerHTML = '';
     if (!state.session || !state.session.TruckID) return;
-    callApi('getTrayStopsForTruck', [state.session.TruckID], { silent: true }).then(function (data) {
+    callApi('getTrayStopsForTruck', [state.session.TruckID, state.session.ID], { silent: true }).then(function (data) {
       if (!data.linked) {
         el.innerHTML = '<div class="card"><div class="hint">This truck isn\'t linked to a Zoho vehicle yet, so its tray clients can\'t be shown. An Admin can link it in Settings > Trucks.</div></div>';
         return;

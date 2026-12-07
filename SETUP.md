@@ -2622,3 +2622,18 @@ if no truck was late; no e-mail only when nothing was late and nothing was noted
 - **Faster under load:** the server runs reads (board refresh, driver screen, dashboard, Cape Town screens, history...)
   without waiting for each other; only saves queue. A read that needs to save something after all simply runs again in
   the queue.
+
+## Change truck (build-2026-12-07-01)
+
+Julian (dispatcher): a trip is loaded on one truck, then the trucks get changed around and nobody updates the app.
+
+- Truck workspace: **🚚 Change truck (wrong truck loaded?)** under Driver / Route. Pick the truck the load is really going
+  on, confirm, done: the whole trip moves (orders, what has been checked, trays, driver, route, jobs, issues). Nothing has
+  to be checked again.
+- If that truck already has a trip today the page offers to **swap** the two trips (each takes the other's truck). If the
+  other truck's trips are all dispatched it can also be added as another trip. A truck never gets two trips being loaded.
+- The workspace shows "Moved from Truck 9 to Truck 12 at 07:12 by Julian" under the route.
+- The Zoho tray list and the learned stop order stay with the load: the tray clients shown to the checker, the driver,
+  Live deliveries and the Dashboard are still the first truck's.
+- Today's trips only (also after dispatch, so the records show the truck it really left on). Johannesburg only.
+- Server: `changeTripTruck` (needs dailyfruit-ops 794ac72 or later).

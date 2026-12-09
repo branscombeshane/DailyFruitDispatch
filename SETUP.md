@@ -2637,3 +2637,14 @@ Julian (dispatcher): a trip is loaded on one truck, then the trucks get changed 
   Live deliveries and the Dashboard are still the first truck's.
 - Today's trips only (also after dispatch, so the records show the truck it really left on). Johannesburg only.
 - Server: `changeTripTruck` (needs dailyfruit-ops 794ac72 or later).
+
+## Trucks from Financials (build-2026-12-09-01)
+
+- Admin > Trucks: **Trucks from Financials** card. Johannesburg trucks follow the fleet register in the Financials app
+  (Vehicles tab), every night at 02:00 or with **Pull from Financials now**.
+- A new vehicle there is added as "Truck <code>" (e.g. Truck 25); registration and type come from the register; a vehicle
+  marked sold there is switched off here. Private cars (code PVT...) and Cape Town's vehicles (CPT...) are left out.
+- Never changed here by the pull: truck names, Zoho links, and a truck an Admin switched off (it stays off).
+- The card lists what the last pull did, Dispatch trucks that aren't in the register, and things to check in Financials
+  (a code given to two vehicles, a "Truck N" that Financials numbers differently).
+- Server: `syncTrucksFromFinancials`, `getTruckSyncInfo` (needs dailyfruit-ops ea65008 or later).

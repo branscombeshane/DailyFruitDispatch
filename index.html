@@ -1456,6 +1456,13 @@
           <input type="text" id="new-truck-type" placeholder="Type (optional)">
           <button class="btn btn-primary btn-block" onclick="addTruckUi()">Add</button>
         </div>
+        <!-- Trucks from the Financials fleet register (build-2026-12-09-01). -->
+        <div class="card">
+          <h3 style="margin-top:0;">Trucks from Financials</h3>
+          <p class="hint">Johannesburg trucks follow the fleet register in the Financials app (Vehicles), every night or when you tap Pull now. A new vehicle there is added here as "Truck &lt;code&gt;"; registration and type come from there; a vehicle marked sold is switched off. Private cars (code PVT...) and Cape Town's vehicles are left out. Names, Zoho links and trucks you switch off here are kept.</p>
+          <div id="truck-sync-info" class="hint" style="margin-bottom:8px;"></div>
+          <button class="btn btn-secondary" onclick="syncTrucksUi()">Pull from Financials now</button>
+        </div>
         <div class="card">
           <h3 style="margin-top:0;">Fruit trays from Zoho</h3>
           <p class="hint">Tray clients come from Zoho Creator's Delivery Schedule every 30 minutes. Pick each truck's Zoho vehicle below so its tray clients show on the right truck - for the checker, on the Trucks board and in the driver's stops.</p>
@@ -1579,11 +1586,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-07-01';
+  var BUILD_VERSION = 'build-2026-12-09-01';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-07.1';
+  var SITE_VERSION = '2026-12-09.1';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -1766,6 +1773,8 @@
     getLiveDeliveries: true, listAmendedAfterDispatch: true, setAmendHandled: true,
     // Driver sync replaces the same rows each time; settings is a read.
     getDriverSyncSettings: true, syncDriversFromFinancials: true, getDriverInviteInfo: true,
+    // Truck pull matches by register Id / registration, so a repeat adds nothing (build-2026-12-09-01).
+    syncTrucksFromFinancials: true, getTruckSyncInfo: true,
     // Saving a stop order sets the same order again if repeated.
     adminSetStopOrder: true,
     // Tray collection with no delivery: info is a read, collect carries a
@@ -5283,7 +5292,38 @@
     callApi('refreshTrayStops', []).then(function () { loadTrucks(); }).catch(showFatalError);
   }
 
+  // Trucks from the Financials fleet register (build-2026-12-09-01).
+  function renderTruckSyncInfo(info) {
+    var el = document.getElementById('truck-sync-info');
+    if (!info) { el.textContent = 'Not pulled yet.'; return; }
+    var list = function (title, items, colour) {
+      if (!items || !items.length) return '';
+      return '<div style="margin-top:6px;' + (colour ? ' color:' + colour + ';' : '') + '"><strong>' + title + '</strong><br>' +
+        items.map(escapeHtml).join('<br>') + '</div>';
+    };
+    var none = !(info.added || []).length && !(info.updated || []).length && !(info.switchedOff || []).length;
+    el.innerHTML = 'Last pulled ' + formatDateTime_(info.at) + ': ' + info.vehicles + ' vehicles in the register' +
+      (none ? ', nothing to change.' : '.') +
+      list('Added', info.added) + list('Registration / type updated', info.updated) +
+      list('Switched off (sold in Financials)', info.switchedOff) +
+      list('Here but not in the fleet register', info.notInRegister) +
+      list('Check in Financials', info.warnings, 'var(--red)');
+  }
+
+  function formatDateTime_(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    return d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' }) + ' ' + formatTime(iso);
+  }
+
+  function syncTrucksUi() {
+    callApi('syncTrucksFromFinancials', []).then(function (info) { renderTruckSyncInfo(info); loadTrucks(); }).catch(showFatalError);
+  }
+
   function loadTrucks() {
+    callApi('getTruckSyncInfo', [], { silent: true }).then(renderTruckSyncInfo).catch(function () {
+      document.getElementById('truck-sync-info').textContent = '';
+    });
     // Zoho vehicles for the dropdown - optional: if the server or the Zoho
     // file isn't there yet, the trucks table still loads.
     var zohoPromise = callApi('getZohoTraySettings', [], { silent: true }).catch(function () { return null; });

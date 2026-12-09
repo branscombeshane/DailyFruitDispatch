@@ -2648,3 +2648,18 @@ Julian (dispatcher): a trip is loaded on one truck, then the trucks get changed 
 - The card lists what the last pull did, Dispatch trucks that aren't in the register, and things to check in Financials
   (a code given to two vehicles, a "Truck N" that Financials numbers differently).
 - Server: `syncTrucksFromFinancials`, `getTruckSyncInfo` (needs dailyfruit-ops ea65008 or later).
+
+## Desktop layout for management (build-2026-12-09-02)
+
+- On a desktop or laptop (screen 1200 px or wider AND a mouse) the manager screens use the width; tablets and phones (touch
+  screens) keep exactly the layout they had. CSS only (`@media (min-width: 1200px) and (hover: hover) and (pointer: fine)`),
+  no server change.
+- Dashboard: Overview = Needs attention beside Today's orders, Find an order underneath; Live deliveries = Drivers not in
+  the app on the left (stays in view), trucks two-up on the right; Trucks = truck cards in a grid; Timeline = Dispatch
+  Timeline beside Trucks Leaving Late; Issues = two columns, empty sections take no space.
+- History: day tiles beside Orders due, the timeline beside the jobs/issues/reports (wrapped in `.hist-issues`), then the
+  search and the trucks in a grid. `showAdminPane` now clears the pane's inline display instead of setting `block`, so the
+  CSS grid can apply.
+- Assign Orders: trucks two-up on the left (two thirds), Unassigned Orders on the right stays in view while you scroll the
+  trucks, so an order can be dragged onto a truck far down the list.
+- Settings panes stay at 1100 px (forms and tables).

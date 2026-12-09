@@ -412,6 +412,56 @@
       .board-col { width: 100%; }
     }
     .board-col-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+
+    /* --- Desktop layout (build-2026-12-09-02) ---------------------------
+       Management look at the app on desktops. Only on a wide screen with a
+       mouse (so tablets and phones, which have touch screens, keep exactly
+       the layout they had): the manager screens use the width - cards side
+       by side, trucks in a grid, Unassigned orders stay in view on the
+       Assign Orders board while you scroll the trucks. Layout only. */
+    @media (min-width: 1200px) and (hover: hover) and (pointer: fine) {
+      #screen-admin .content, #screen-truck-board .content { max-width: 1560px; padding: 22px 28px; }
+      /* Settings panes (forms and tables) don't need the full width. */
+      #admin-subnav, #screen-admin .admin-pane:not(#admin-overview):not(#admin-history) { max-width: 1100px; margin-left: auto; margin-right: auto; }
+      #admin-subnav { margin-bottom: 12px; }
+
+      /* Dashboard > Overview: Needs attention | Today's orders, Find an order underneath. */
+      .dash-tabpane[data-dtab="overview"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+      .dash-tabpane[data-dtab="overview"] > .dash-find-card { grid-column: 1 / -1; }
+
+      /* Live deliveries: drivers not in the app on the left, trucks in two columns on the right. */
+      .dash-tabpane[data-dtab="live"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: 16px; align-items: start; }
+      .dash-tabpane[data-dtab="live"]:has(> #drivers-not-in-app:empty) { grid-template-columns: minmax(0, 1fr); }
+      #drivers-not-in-app:empty { display: none; }
+      #drivers-not-in-app { position: sticky; top: 70px; }
+      #live-deliveries { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; align-items: start; }
+      #live-deliveries > .live-trip { margin-bottom: 0; }
+
+      /* Trucks (today and History): truck cards in a grid. */
+      #dashboard-trucks, #dashboard-trucks-history { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); column-gap: 14px; align-items: start; }
+      #dashboard-trucks > :not(.dash-truck-card), #dashboard-trucks-history > :not(.dash-truck-card) { grid-column: 1 / -1; }
+
+      /* Timeline: Dispatch Timeline | Trucks Leaving Late. */
+      .dash-tabpane[data-dtab="timeline"] { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 16px; align-items: start; }
+
+      /* Issues: two columns, empty sections take no space. */
+      .dash-tabpane[data-dtab="issues"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+      .dash-tabpane[data-dtab="issues"] > div:empty { display: none; }
+      .dash-tabpane[data-dtab="issues"] > #dash-issues-empty, .dash-tabpane[data-dtab="issues"] > #amended-after-dispatch { grid-column: 1 / -1; }
+
+      /* History: day tiles | orders due, then the timeline beside the issue lists, then the trucks. */
+      #admin-history { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+      #admin-history > .hist-summary { grid-column: 1; }
+      #admin-history > .hist-timeline { grid-column: 1; }
+      #admin-history > .hist-full, #admin-history > #dashboard-trucks-history { grid-column: 1 / -1; }
+
+      /* Assign Orders: trucks two-up on the left, Unassigned stays in view on the right. */
+      .board-columns { gap: 20px; }
+      .board-columns > .board-col:first-child { flex: 2; }
+      .board-columns > .board-col:last-child { flex: 1; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+      #board-trucks-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); column-gap: 14px; align-items: start; }
+      #board-trucks-list > :not(.board-truck-card) { grid-column: 1 / -1; }
+    }
     /* Dispatch timeline (Dashboard) + scorecard (Trucks board banner) -
        both build-2026-10-26, relocated to their current screens build -04. */
     .board-scorecard-top { margin-bottom: 18px; }
@@ -1312,7 +1362,7 @@
             <div id="fulfillment-summary" style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:14px;"></div>
             <div id="fulfillment-drilldown"></div>
           </div>
-          <div class="card">
+          <div class="card dash-find-card">
             <h3 style="margin-top:0;">Find an order</h3>
             <p class="hint" style="margin-top:0;">Which truck (and day) an order went on - not limited to today. Only orders that were put on a truck show up.</p>
             <div class="row-inline">
@@ -1377,7 +1427,7 @@
            view, same split as the Packing & Production board's live view
            vs. its separate day/history fetch. -->
       <div class="admin-pane" id="admin-history" style="display:none;">
-        <div class="card">
+        <div class="card hist-summary">
           <div class="date-viewing-row">
             <label style="margin:0;">Viewing</label>
             <input type="date" id="history-date-picker" onchange="onHistoryDateChanged()">
@@ -1402,22 +1452,24 @@
              today. getDashboardForDate already computes dispatchTimeline
              for any date, so this is purely a render-side addition - see
              renderDashboard's own comment for the shared call. -->
-        <div class="card">
+        <div class="card hist-timeline">
           <h3 style="margin-top:0;">Dispatch Timeline</h3>
           <p class="hint" style="margin-top:0;">How long each truck took from its first order (or trip start, for a trays/jobs-only run) to actually leaving - newest dispatch first.</p>
           <div id="dashboard-dispatch-timeline-history"></div>
         </div>
-        <div id="jobs-today-history"></div>
-        <div id="packing-issues-today-history"></div>
-        <div id="truck-issues-today-history"></div>
-        <div id="driver-reports-today-history"></div>
+        <div class="hist-issues">
+          <div id="jobs-today-history"></div>
+          <div id="packing-issues-today-history"></div>
+          <div id="truck-issues-today-history"></div>
+          <div id="driver-reports-today-history"></div>
+        </div>
         <!-- Quick in-day order search (2026-09-22, Shane's request) - a
              plain client-side filter over the trucks/orders already
              fetched for the picked day below, NOT a fresh server search.
              For finding an order on a DIFFERENT day, Dashboard's own "Find
              an order" card (findOrderAcrossTrucks) is the one that
              searches across every day - see filterHistoryOrders(). -->
-        <div class="card">
+        <div class="card hist-full">
           <h3 style="margin-top:0;">Search this day's orders</h3>
           <p class="hint" style="margin-top:0;">Filters the trucks below to just the orders on this day that match - to search a different day, pick it above, or use Dashboard's "Find an order" to search every day at once.</p>
           <div class="row-inline">
@@ -1586,11 +1638,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-09-01';
+  var BUILD_VERSION = 'build-2026-12-09-02';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-09.1';
+  var SITE_VERSION = '2026-12-09.2';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -5172,7 +5224,8 @@
 
   function showAdminPane(name, btn) {
     document.querySelectorAll('.admin-pane').forEach(function (p) { p.style.display = 'none'; });
-    document.getElementById('admin-' + name).style.display = 'block';
+    // '' not 'block' (build-2026-12-09-02): lets the desktop CSS lay History out as a grid.
+    document.getElementById('admin-' + name).style.display = '';
     if (btn) {
       // Scoped to btn's own nav row (top-level Dashboard/Settings, or the
       // Settings sub-nav) so switching sub-tabs never clears the top-level

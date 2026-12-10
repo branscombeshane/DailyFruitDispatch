@@ -302,6 +302,22 @@
     .topbar .top-menu button.active { color: #fff; border-bottom-color: #fff; background: none; }
     .topbar .top-menu .dash-tab-count { background: rgba(255,255,255,0.25); }
     .topbar .logout-btn { padding: 8px 14px; font-size: 14px; }
+    /* Johannesburg / Cape Town site switch (build-2026-12-10-02): kept apart
+       from the menu - it changes which site you're looking at, not the page.
+       Admin only (Dispatch Manager and Cape Town Manager see one site). */
+    .topbar .site-switch { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px;
+      background: rgba(0,0,0,0.18); border: 1px solid rgba(255,255,255,0.35); }
+    .topbar .site-switch-icon { margin: 0 4px 0 7px; opacity: 0.85; flex-shrink: 0; }
+    .topbar .site-switch button { background: none; border: none; border-radius: 999px; color: rgba(255,255,255,0.85);
+      padding: 6px 12px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+    .topbar .site-switch button:hover { color: #fff; background: rgba(255,255,255,0.12); }
+    .topbar .site-switch button.on { background: #fff; color: var(--green-dark); cursor: default; }
+    .topbar .site-switch .short { display: none; }
+    @media (max-width: 720px) {
+      .topbar .site-switch .long { display: none; }
+      .topbar .site-switch .short { display: inline; }
+      .topbar .site-switch button { padding: 6px 10px; }
+    }
     @media (max-width: 1199px) {
       .topbar.topbar-menu { justify-content: space-between; }
       .topbar .top-menu { order: 3; flex-basis: 100%; margin: 0 -18px; padding: 0 8px; border-top: 1px solid rgba(255,255,255,0.15); }
@@ -672,11 +688,13 @@
         <button onclick="backToAdminArea()" id="board-dashboard-btn">Dashboard</button>
         <button onclick="goToHistory()" id="board-history-btn">History</button>
         <button class="active" onclick="loadTruckBoard()">Assign orders</button>
-        <button onclick="showCpt()" id="board-cpt-btn" style="display:none;">Cape Town</button>
         <button onclick="openDriverNotes()">Driver notes</button>
         <button onclick="goToSettings()" id="board-settings-btn" style="display:none;">Settings</button>
       </nav>
-      <div class="actions"><button class="logout-btn" onclick="logout()">Log out</button></div>
+      <div class="actions">
+        <div class="site-switch" id="board-cpt-btn" style="display:none;" title="Switch between Johannesburg and Cape Town"><svg class="site-switch-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><button class="on" aria-pressed="true"><span class="long">Johannesburg</span><span class="short">JHB</span></button><button onclick="showCpt()"><span class="long">Cape Town</span><span class="short">CPT</span></button></div>
+        <button class="logout-btn" onclick="logout()">Log out</button>
+      </div>
     </div>
     <div class="content">
       <!-- Today's Scorecard - moved here (2026-10-26, build -04) per
@@ -1259,10 +1277,10 @@
         <button data-ctab="drivers" onclick="showCptTab('drivers')">Drivers</button>
         <button data-ctab="history" onclick="showCptTab('history')">History</button>
           <button onclick="openDriverNotes()">Driver notes</button>
-          <button id="cpt-admin-btn" style="display:none;" onclick="enterAdminArea('admin')">Johannesburg</button>
-      </nav>
+        </nav>
       <div class="actions">
         <button onclick="loadCptTab()">Refresh</button>
+        <div class="site-switch" id="cpt-admin-btn" style="display:none;" title="Switch between Johannesburg and Cape Town"><svg class="site-switch-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><button onclick="enterAdminArea('admin')"><span class="long">Johannesburg</span><span class="short">JHB</span></button><button class="on" aria-pressed="true"><span class="long">Cape Town</span><span class="short">CPT</span></button></div>
         <button class="logout-btn" onclick="showLogin()">Log out</button>
       </div>
     </div>
@@ -1336,11 +1354,13 @@
         <button class="active admin-section-btn" data-section="overview" onclick="showAdminSection('overview', this)">Dashboard</button>
         <button class="admin-section-btn" data-section="history" onclick="showAdminSection('history', this)">History</button>
         <button onclick="goToTrucks()" id="admin-trucks-btn" style="display:none;">Assign orders</button>
-        <button onclick="showCpt()" id="admin-cpt-btn" style="display:none;">Cape Town</button>
         <button onclick="openDriverNotes()">Driver notes</button>
         <button class="admin-section-btn" data-section="settings" onclick="showAdminSection('settings', this)">Settings</button>
       </nav>
-      <div class="actions"><button class="logout-btn" onclick="showLogin()">Log out</button></div>
+      <div class="actions">
+        <div class="site-switch" id="admin-cpt-btn" style="display:none;" title="Switch between Johannesburg and Cape Town"><svg class="site-switch-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><button class="on" aria-pressed="true"><span class="long">Johannesburg</span><span class="short">JHB</span></button><button onclick="showCpt()"><span class="long">Cape Town</span><span class="short">CPT</span></button></div>
+        <button class="logout-btn" onclick="showLogin()">Log out</button>
+      </div>
     </div>
     <div class="content">
       <div class="admin-nav sub-tabs" id="admin-subnav" style="display:none;">
@@ -1653,11 +1673,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-10-01';
+  var BUILD_VERSION = 'build-2026-12-10-02';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-10.1';
+  var SITE_VERSION = '2026-12-10.2';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -1705,7 +1725,7 @@
   // .btn covers every real <button> styled as a primary action; the rest are
   // the plain-div/bare-button tap targets used elsewhere for the same kind
   // of one-shot action but without that class.
-  var TAP_TARGET_SELECTOR = '.btn, .tile, .board-truck-header, .admin-nav button, .top-menu button, .tab-btn';
+  var TAP_TARGET_SELECTOR = '.btn, .tile, .board-truck-header, .admin-nav button, .top-menu button, .site-switch button, .tab-btn';
 
   // Capture phase, so this always runs before the target's own onclick -
   // that way currentTapTarget is set before that handler has a chance to

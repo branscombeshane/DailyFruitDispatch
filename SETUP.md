@@ -2680,3 +2680,11 @@ Julian (dispatcher): a trip is loaded on one truck, then the trucks get changed 
   the right).
 - Screens under 1200 px (tablets, phones): the menu sits on its own row under the name and scrolls sideways if it doesn't
   fit. The checker's workspace, driver and Customer Care screens are unchanged.
+
+## Johannesburg / Cape Town switch (build-2026-12-10-02)
+
+- Shane: keep Cape Town / Johannesburg apart from the menu, with a switch. Cape Town is no longer a menu item (and
+  Johannesburg no longer one on Cape Town Dispatch): a site switch sits beside Log out, a switch icon + two halves
+  "Johannesburg | Cape Town", the site you're on filled white; tap the other half to go there. Same switch on the Dashboard,
+  the Assign orders board and Cape Town Dispatch (ids `admin-cpt-btn`, `board-cpt-btn`, `cpt-admin-btn`, shown as before:
+  Admin only). Phones show JHB | CPT.

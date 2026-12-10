@@ -281,33 +281,48 @@
        shape as every other topbar button, just with its own active state
        (solid white) since the usual dark-green "active" fill would
        disappear against the topbar's own background. */
-    .topbar .admin-nav-top { margin: 6px 0 0; }
-    /* .admin-section-btn is a marker class shared by the Dashboard and
-       Settings buttons wherever they sit in the topbar (Dashboard stays in
-       admin-nav-top; Settings now sits in .actions next to Log out - see
-       the HTML comment there) so they keep the same active/inactive toggle
-       regardless of DOM position. Only background/border/color are shared
-       here - Settings, sitting in .actions beside Trucks and Log out, must
-       inherit the plain ".topbar button" size/padding/font-weight so all
-       three look like one matched set (Shane: "Settings block not the same
-       size and font as the other blocks"). Dashboard, still in
-       admin-nav-top as its own little tab row, keeps its own smaller/bold
-       "tab" sizing below, scoped so it never leaks onto Settings. */
-    .topbar .admin-section-btn {
-      background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.4);
+    /* --- Menu bar + tabs (build-2026-12-10-01, Shane: "not a nice clean
+       traditional menu") ---
+       Top bar = brand | menu | Log out. Menu items are plain white text,
+       the page you're on is underlined. Below it, Dashboard's tabs and
+       Settings' tabs are underlined text tabs on a line, not buttons.
+       Tablets/phones: the menu drops to its own row and scrolls sideways. */
+    .topbar.topbar-menu { padding-bottom: 0; align-items: stretch; gap: 0 22px; flex-wrap: wrap; }
+    .topbar-menu .brand { display: flex; flex-direction: column; justify-content: center; padding-bottom: 12px; }
+    .topbar-menu .brand .title { font-size: 17px; line-height: 1.2; }
+    .topbar-menu .brand .sub { font-size: 12.5px; }
+    .topbar-menu .actions { padding-bottom: 12px; }
+    .topbar .top-menu { display: flex; align-items: flex-end; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    .topbar .top-menu::-webkit-scrollbar { display: none; }
+    .topbar .top-menu button {
+      background: none; border: none; border-bottom: 3px solid transparent; border-radius: 0;
+      color: rgba(255,255,255,0.82); font-size: 15px; font-weight: 600; padding: 12px 14px 11px; white-space: nowrap;
     }
-    .topbar .admin-section-btn.active { background: #fff; color: var(--green-dark); border-color: #fff; }
-    .topbar .admin-nav-top .admin-section-btn { padding: 8px 14px; font-size: 14px; font-weight: 600; }
-    /* Cape Town Dispatch tabs (build-2026-11-26-01): same look as Dashboard/History. */
-    .topbar #cpt-tabs button { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.4); padding: 8px 14px; font-size: 14px; font-weight: 600; }
-    .topbar #cpt-tabs button.active { background: #fff; color: var(--green-dark); border-color: #fff; }
+    .topbar .top-menu button:hover { color: #fff; background: rgba(255,255,255,0.08); }
+    .topbar .top-menu button.active { color: #fff; border-bottom-color: #fff; background: none; }
+    .topbar .top-menu .dash-tab-count { background: rgba(255,255,255,0.25); }
+    .topbar .logout-btn { padding: 8px 14px; font-size: 14px; }
+    @media (max-width: 1199px) {
+      .topbar.topbar-menu { justify-content: space-between; }
+      .topbar .top-menu { order: 3; flex-basis: 100%; margin: 0 -18px; padding: 0 8px; border-top: 1px solid rgba(255,255,255,0.15); }
+    }
+    @media (max-width: 720px) {
+      .topbar .top-menu button { font-size: 14px; padding: 11px 10px 10px; }
+      .admin-nav.sub-tabs button { font-size: 14px; padding: 11px 11px 9px; }
+    }
+    .admin-nav.sub-tabs { gap: 2px; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; border-bottom: 1px solid var(--border); margin-bottom: 16px; padding: 0; scrollbar-width: none; }
+    .admin-nav.sub-tabs::-webkit-scrollbar { display: none; }
+    .admin-nav.sub-tabs button {
+      background: none; border: none; border-bottom: 3px solid transparent; border-radius: 0; margin-bottom: -1px;
+      padding: 12px 16px 10px; font-size: 15px; font-weight: 600; color: var(--grey); white-space: nowrap;
+    }
+    .admin-nav.sub-tabs button:hover { color: var(--text, #1a1a1a); }
+    .admin-nav.sub-tabs button.active { background: none; color: var(--green-dark); border-bottom-color: var(--green-dark); }
     .cpt-pick { display: block; width: 100%; text-align: left; margin: 0 0 8px; padding: 14px 16px; }
     /* The Settings sub-nav sits at the top of the scrollable content,
        right under the topbar's Dashboard/Settings row, slightly indented
        so it visually reads as "inside" Settings rather than a second row
        of top-level tabs. */
-    #admin-subnav { padding-left: 4px; border-left: 3px solid var(--border); }
-    #admin-subnav button { padding: 8px 12px; font-size: 13px; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
     .row-inline { display: flex; gap: 8px; align-items: center; }
@@ -361,7 +376,7 @@
     .dash-warning-line { color: var(--red); font-size: 13px; font-weight: 600; margin-top: 6px; }
     .late-reason-line { color: var(--red); font-size: 13px; margin-top: 4px; }
     /* Dashboard tabs + live deliveries (build-2026-11-11-04) */
-    .dash-tabs { position: sticky; top: 0; z-index: 5; background: var(--bg, #f4f6f5); padding: 8px 0; margin-bottom: 8px; overflow-x: auto; flex-wrap: nowrap; white-space: nowrap; }
+    .dash-tabs { position: sticky; top: 0; z-index: 5; background: var(--bg, #f4f6f5); }
     .dash-tab-count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 6px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
     .dash-tab-count:empty { display: none; }
     .dash-tab-count.quiet { background: #9aa0a6; }
@@ -648,17 +663,20 @@
        showTruckBoard()) since this screen is otherwise identical for
        every role. -->
   <div id="screen-truck-board" class="screen">
-    <div class="topbar">
-      <div>
-        <div class="title">Assign Orders</div>
+    <div class="topbar topbar-menu">
+      <div class="brand">
+        <div class="title">Daily Fruit Dispatch</div>
         <div class="sub" id="board-user-name"></div>
       </div>
-      <div class="actions">
-        <button onclick="openDriverNotes()">Driver notes</button>
+      <nav class="top-menu">
         <button onclick="backToAdminArea()" id="board-dashboard-btn">Dashboard</button>
+        <button onclick="goToHistory()" id="board-history-btn">History</button>
+        <button class="active" onclick="loadTruckBoard()">Assign orders</button>
+        <button onclick="showCpt()" id="board-cpt-btn" style="display:none;">Cape Town</button>
+        <button onclick="openDriverNotes()">Driver notes</button>
         <button onclick="goToSettings()" id="board-settings-btn" style="display:none;">Settings</button>
-        <button onclick="logout()">Log out</button>
-      </div>
+      </nav>
+      <div class="actions"><button class="logout-btn" onclick="logout()">Log out</button></div>
     </div>
     <div class="content">
       <!-- Today's Scorecard - moved here (2026-10-26, build -04) per
@@ -1229,23 +1247,23 @@
        trays (Zoho Creator, Cape Town app). Cape Town Manager (and Admin)
        see only Cape Town trucks, drivers, reports and trays here. -->
   <div id="screen-cpt" class="screen">
-    <div class="topbar">
-      <div>
+    <div class="topbar topbar-menu">
+      <div class="brand">
         <div class="title">Cape Town Dispatch</div>
-        <div class="admin-nav admin-nav-top" id="cpt-tabs">
-          <button class="active" data-ctab="live" onclick="showCptTab('live')">Trucks today</button>
-          <button data-ctab="reports" onclick="showCptTab('reports')">Reports<span class="dash-tab-count" id="cpt-tab-count-reports"></span></button>
-          <button data-ctab="trays" onclick="showCptTab('trays')">Trays</button>
-          <button data-ctab="trucks" onclick="showCptTab('trucks')">Trucks</button>
-          <button data-ctab="drivers" onclick="showCptTab('drivers')">Drivers</button>
-          <button data-ctab="history" onclick="showCptTab('history')">History</button>
-        </div>
       </div>
+      <nav class="top-menu" id="cpt-tabs">
+        <button class="active" data-ctab="live" onclick="showCptTab('live')">Trucks today</button>
+        <button data-ctab="reports" onclick="showCptTab('reports')">Reports<span class="dash-tab-count" id="cpt-tab-count-reports"></span></button>
+        <button data-ctab="trays" onclick="showCptTab('trays')">Trays</button>
+        <button data-ctab="trucks" onclick="showCptTab('trucks')">Trucks</button>
+        <button data-ctab="drivers" onclick="showCptTab('drivers')">Drivers</button>
+        <button data-ctab="history" onclick="showCptTab('history')">History</button>
+          <button onclick="openDriverNotes()">Driver notes</button>
+          <button id="cpt-admin-btn" style="display:none;" onclick="enterAdminArea('admin')">Johannesburg</button>
+      </nav>
       <div class="actions">
         <button onclick="loadCptTab()">Refresh</button>
-        <button onclick="openDriverNotes()">Driver notes</button>
-        <button id="cpt-admin-btn" style="display:none;" onclick="enterAdminArea('admin')">Johannesburg</button>
-        <button onclick="showLogin()">Log out</button>
+        <button class="logout-btn" onclick="showLogin()">Log out</button>
       </div>
     </div>
     <div class="content">
@@ -1307,28 +1325,25 @@
   </div>
 
   <div id="screen-admin" class="screen">
-    <div class="topbar">
-      <div>
-        <div class="title" id="admin-area-title">Admin</div>
-        <div class="admin-nav admin-nav-top">
-          <button class="active admin-section-btn" data-section="overview" onclick="showAdminSection('overview', this)">Dashboard</button>
-          <button class="admin-section-btn" data-section="history" onclick="showAdminSection('history', this)">History</button>
-        </div>
+    <!-- Menu bar (build-2026-12-10-01): one plain menu, the page you're on
+         underlined - the same menu on the Assign orders board. -->
+    <div class="topbar topbar-menu">
+      <div class="brand">
+        <div class="title">Daily Fruit Dispatch</div>
+        <div class="sub"><span id="admin-user-name"></span><span id="admin-area-title">Admin</span></div>
       </div>
-      <div class="actions">
-        <button onclick="goToTrucks()" id="admin-trucks-btn" style="display:none;">Trucks</button>
+      <nav class="top-menu">
+        <button class="active admin-section-btn" data-section="overview" onclick="showAdminSection('overview', this)">Dashboard</button>
+        <button class="admin-section-btn" data-section="history" onclick="showAdminSection('history', this)">History</button>
+        <button onclick="goToTrucks()" id="admin-trucks-btn" style="display:none;">Assign orders</button>
         <button onclick="showCpt()" id="admin-cpt-btn" style="display:none;">Cape Town</button>
         <button onclick="openDriverNotes()">Driver notes</button>
-        <!-- Kept right next to Log out (not next to Dashboard above) so its
-             position never shifts regardless of which section is active -
-             see the matching board-settings-btn placement on the Trucks
-             board topbar, which already sits next to Log out the same way. -->
         <button class="admin-section-btn" data-section="settings" onclick="showAdminSection('settings', this)">Settings</button>
-        <button onclick="showLogin()">Log out</button>
-      </div>
+      </nav>
+      <div class="actions"><button class="logout-btn" onclick="showLogin()">Log out</button></div>
     </div>
     <div class="content">
-      <div class="admin-nav" id="admin-subnav" style="display:none;">
+      <div class="admin-nav sub-tabs" id="admin-subnav" style="display:none;">
         <button data-pane="users" onclick="showAdminPane('users', this)">Users</button>
         <button data-pane="trucks" onclick="showAdminPane('trucks', this)">Trucks</button>
         <button data-pane="drivers" onclick="showAdminPane('drivers', this)">Drivers</button>
@@ -1342,7 +1357,7 @@
            the render functions are unchanged - only where they sit moved.
            Tab labels carry live counts (updateDashTabs). -->
       <div class="admin-pane" id="admin-overview">
-        <div class="admin-nav dash-tabs" id="dash-tabs">
+        <div class="admin-nav dash-tabs sub-tabs" id="dash-tabs">
           <button data-dtab="overview" class="active" onclick="showDashTab('overview')">Overview</button>
           <button data-dtab="live" onclick="showDashTab('live')">Live deliveries<span class="dash-tab-count" id="dash-tab-count-live"></span></button>
           <button data-dtab="trucks" onclick="showDashTab('trucks')">Trucks<span class="dash-tab-count" id="dash-tab-count-trucks"></span></button>
@@ -1638,11 +1653,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-09-02';
+  var BUILD_VERSION = 'build-2026-12-10-01';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-09.2';
+  var SITE_VERSION = '2026-12-10.1';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -1690,7 +1705,7 @@
   // .btn covers every real <button> styled as a primary action; the rest are
   // the plain-div/bare-button tap targets used elsewhere for the same kind
   // of one-shot action but without that class.
-  var TAP_TARGET_SELECTOR = '.btn, .tile, .board-truck-header, .admin-nav button, .tab-btn';
+  var TAP_TARGET_SELECTOR = '.btn, .tile, .board-truck-header, .admin-nav button, .top-menu button, .tab-btn';
 
   // Capture phase, so this always runs before the target's own onclick -
   // that way currentTapTarget is set before that handler has a chance to
@@ -2857,6 +2872,11 @@
   // Dashboard as its last step, so this switches to Settings right after -
   // both run synchronously before the browser paints, so there's no visible
   // flash of the Dashboard in between.
+  function goToHistory() {
+    backToAdminArea();
+    showAdminSection('history', document.querySelector('.admin-section-btn[data-section="history"]'));
+  }
+
   function goToSettings() {
     enterAdminArea(state.role === 'Admin' ? 'admin' : 'dispatchManager');
     showAdminSection('settings', document.querySelector('.admin-section-btn[data-section="settings"]'));
@@ -2980,7 +3000,7 @@
   var savingOrderIds = {};
 
   function showTruckBoard() {
-    document.getElementById('board-user-name').textContent = state.checker.name;
+    document.getElementById('board-user-name').textContent = state.checker.name + (state.role ? ' · ' + state.role : '');
     document.getElementById('board-truck-search').value = '';
     document.getElementById('board-order-search').value = '';
     // Settings (Users/Trucks/Drivers/Data Source) is Admin-only, same
@@ -2993,6 +3013,8 @@
     // same restriction showTrucks() always applied to its own Dashboard
     // button. Admin/Dispatch Manager still get the shortcut.
     document.getElementById('board-dashboard-btn').style.display = (state.role === 'Checker') ? 'none' : '';
+    document.getElementById('board-history-btn').style.display = (state.role === 'Checker') ? 'none' : '';
+    document.getElementById('board-cpt-btn').style.display = (state.role === 'Admin') ? '' : 'none';
     showScreen('screen-truck-board');
     loadTruckBoard();
     startBoardPolling();
@@ -5107,6 +5129,7 @@
     state.adminRole = role;
     var restricted = role === 'dispatchManager';
     document.getElementById('admin-area-title').textContent = restricted ? 'Dispatch Manager' : 'Admin';
+    document.getElementById('admin-user-name').textContent = state.checker && state.checker.name ? state.checker.name + ' · ' : '';
     document.querySelectorAll('.admin-section-btn').forEach(function (b) {
       b.style.display = (restricted && b.getAttribute('data-section') === 'settings') ? 'none' : '';
     });

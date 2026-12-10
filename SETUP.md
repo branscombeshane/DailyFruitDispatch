@@ -2663,3 +2663,20 @@ Julian (dispatcher): a trip is loaded on one truck, then the trucks get changed 
 - Assign Orders: trucks two-up on the left (two thirds), Unassigned Orders on the right stays in view while you scroll the
   trucks, so an order can be dragged onto a truck far down the list.
 - Settings panes stay at 1100 px (forms and tables).
+
+## Menu bar and tabs (build-2026-12-10-01)
+
+- Shane: the buttons at the top were confusing, not a clean traditional menu. The manager screens now have one menu bar:
+  **Daily Fruit Dispatch** (name · role underneath) | Dashboard · History · Assign orders · Cape Town · Driver notes ·
+  Settings | Log out. Plain white menu items, the page you're on underlined in white. The SAME menu shows on the Assign
+  orders board (it had its own Driver notes / Dashboard / Settings buttons), so moving between pages always works the same
+  way. "Trucks" in the old top bar is now "Assign orders" (it opens the board), so it no longer clashes with the Dashboard's
+  Trucks tab. New `goToHistory()` (board -> History).
+- Who sees what is unchanged: Dispatch Manager has no Cape Town / Settings; a Checker on the board sees only Assign orders
+  and Driver notes.
+- Dashboard's tabs (Overview, Live deliveries, ...) and Settings' tabs (Users, Trucks, ...) are underlined text tabs on a
+  line (`.sub-tabs`), not boxed buttons; counts stay as small badges.
+- Cape Town Dispatch uses the same menu bar look (its sections, Driver notes, Johannesburg for Admin; Refresh + Log out on
+  the right).
+- Screens under 1200 px (tablets, phones): the menu sits on its own row under the name and scrolls sideways if it doesn't
+  fit. The checker's workspace, driver and Customer Care screens are unchanged.

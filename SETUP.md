@@ -2712,3 +2712,15 @@ Julian (dispatcher): a trip is loaded on one truck, then the trucks get changed 
   lines, one Undo. Live deliveries, the board's and Dashboard's tray counts and the Cape Town truck picker count customers.
 - Wooden Trays at Customers (Dashboard, server only, same day): one delivery per customer per day, and "nothing collected"
   only counts when trays were out before the visit.
+
+## Find an order: fruit trays, 90 days back; History trucks list their tray clients (build-2026-12-10-05)
+
+- Shane: "Find an order" (Dashboard, and Customer Care's search) now also finds fruit-tray customers and looks 90 days back,
+  including days already moved to the archive (was only the 14 days kept live). A tray result shows "Fruit trays", the
+  products, trays dropped (or ordered, if not delivered), empty trays back, the truck, the driver and their number, and the
+  delivered time. Browsing a day (Customer Care) lists orders and tray customers together. Up to 60 orders + 60 tray days.
+- Shane: "In history please also add the tray stops in the trucks". Each truck card on History (and today's Dashboard) now
+  lists its fruit-tray clients under the orders, one per customer: products, trays dropped / ordered, empty trays back,
+  "Delivered HH:MM by driver", "Partly delivered" or "Not delivered". The summary reads "N orders · M tray clients" and
+  the toggle "Show orders & trays". The truck search box also matches tray customers. Tray clients are hidden under the
+  "no-stock" and "short-packed" tiles (those are about orders only).

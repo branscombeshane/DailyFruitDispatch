@@ -186,6 +186,8 @@
        crosses the threshold, no further escalation. */
     .badge-pack-overdue { background: #fbdede; color: var(--red); }
     .badge-blendid { background: #6b3fa0; color: #fff; }
+    .badge-tray { background: #eef5ef; color: var(--green-dark); }
+    .dash-tray-head { background: #f6f8f6; }
     .board-order-chip.chip-blendid { border-left: 4px solid #6b3fa0; background: #f5effb; }
 
     /* Select-a-truck tile: when a truck has run more than one trip today,
@@ -932,7 +934,7 @@
     <div class="content">
       <div class="card">
         <h3 style="margin-top:0;">Find an order</h3>
-        <p class="hint" style="margin-top:0;">Search by order number or customer name to see which truck it's on, whether it's gone out yet, and who's driving - or pick a day below to browse everything delivered that day, if a customer has a query but no order number handy.</p>
+        <p class="hint" style="margin-top:0;">Search by order number or customer name (orders and fruit-tray customers, the last 90 days) to see which truck it's on, whether it's gone out or been delivered, and who's driving - or pick a day below to browse everything delivered that day, if a customer has a query but no order number handy.</p>
         <div class="row-inline">
           <input type="text" id="cc-order-search-input" placeholder="Order number or customer" oninput="debouncedCcOrderSearch()">
           <button class="btn btn-secondary" onclick="clearCcOrderSearch()">Clear</button>
@@ -1430,9 +1432,9 @@
           </div>
           <div class="card dash-find-card">
             <h3 style="margin-top:0;">Find an order</h3>
-            <p class="hint" style="margin-top:0;">Which truck (and day) an order went on - not limited to today. Only orders that were put on a truck show up.</p>
+            <p class="hint" style="margin-top:0;">Which truck (and day) an order or fruit-tray delivery went on, over the last 90 days. Orders only show once they were put on a truck.</p>
             <div class="row-inline">
-              <input type="text" id="order-search-input" placeholder="Order number or customer" oninput="debouncedOrderSearch()">
+              <input type="text" id="order-search-input" placeholder="Order number or customer (incl. fruit trays)" oninput="debouncedOrderSearch()">
               <button class="btn btn-secondary" onclick="document.getElementById('order-search-input').value=''; runOrderSearch();">Clear</button>
             </div>
             <div id="order-search-results" style="margin-top:10px;"></div>
@@ -1704,11 +1706,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-10-04';
+  var BUILD_VERSION = 'build-2026-12-10-05';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-10.4';
+  var SITE_VERSION = '2026-12-10.5';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -2286,13 +2288,37 @@
     runCcOrderSearch();
   }
 
+  // Customer Care's card for a fruit-tray customer's day (build-2026-12-10-05), same layout as an order's.
+  function renderCcTrayResult_(r) {
+    var cp = customerParts_(r.customer);
+    var field = function (label, value) {
+      return '<div style="min-width:150px;"><div class="cc-label">' + label + '</div><div class="cc-value">' + value + '</div></div>';
+    };
+    return '<div class="tile" style="cursor:default; align-items:stretch; flex-direction:column;">' +
+      '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">' +
+        '<div><div class="name">' + escapeHtml(cp.name) + ' <span class="badge badge-tray">Fruit trays</span></div>' +
+        (cp.rest ? '<div class="hint">' + escapeHtml(cp.rest) + '</div>' : '') +
+        (r.products ? '<div class="hint">' + escapeHtml(r.products) + '</div>' : '') + '</div>' +
+        trayResultBadge_(r) +
+      '</div>' +
+      '<div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); display:flex; flex-wrap:wrap; gap:14px 28px;">' +
+        field('Truck', escapeHtml(r.truckName || 'Unknown') + (r.route ? ' (' + escapeHtml(r.route) + ')' : '')) +
+        field('Driver', r.driver ? escapeHtml(formatDriversWithContacts(r.driver, r.driverContacts)) : 'Not recorded yet') +
+        (r.deliveredAt ? field(r.collectionOnly ? 'Collected' : 'Delivered', escapeHtml(formatDateTime_(r.deliveredAt))) : '') +
+        (r.collected ? field('Empty trays back', escapeHtml(trayCountText_(r.collected, 'none'))) : '') +
+        field('Date', escapeHtml(r.date)) +
+      '</div>' +
+    '</div>';
+  }
+
   function renderCcOrderSearchResults(results, dateStr) {
     var el = document.getElementById('cc-order-search-results');
     if (results.length === 0) {
-      el.innerHTML = '<div class="empty">' + (dateStr ? 'No deliveries found for that day.' : 'No matching orders found.') + '</div>';
+      el.innerHTML = '<div class="empty">' + (dateStr ? 'No deliveries found for that day.' : 'No matching orders or fruit-tray customers in the last 90 days.') + '</div>';
       return;
     }
     el.innerHTML = results.map(function (r) {
+      if (r.kind === 'tray') return renderCcTrayResult_(r);
       var badgeClass = r.status === 'Complete' ? 'badge-complete' : (r.status === 'In Progress' ? 'badge-progress' : 'badge-pending');
       var dispatchStatus;
       if (r.truckStatus === 'Dispatched') {
@@ -5932,13 +5958,41 @@
     callApi('findOrderAcrossTrucks', [q]).then(renderOrderSearchResults).catch(showFatalError);
   }
 
+  // Fruit-tray search results (build-2026-12-10-05): one per customer per day.
+  function trayResultBadge_(r) {
+    var cls = r.status === 'Delivered' ? 'badge-complete' : r.status === 'Empty trays collected' ? 'badge-progress' : 'badge-pending';
+    return '<span class="badge ' + cls + '" style="flex-shrink:0;">' + escapeHtml(r.status) + '</span>';
+  }
+  function trayResultLines_(r) {
+    var bits = [];
+    if (r.deliveredAt) bits.push((r.collectionOnly ? 'Collected ' : 'Delivered ') + formatTime(r.deliveredAt));
+    if (!r.collectionOnly && (Number(r.trays && r.trays.small) || Number(r.trays && r.trays.medium) || Number(r.trays && r.trays.large))) bits.push((r.status === 'Delivered' ? 'Trays dropped: ' : 'Trays ordered: ') + trayCountText_(r.trays));
+    if (r.collected) bits.push('Empty trays back: ' + trayCountText_(r.collected, 'none'));
+    return bits.join(' · ');
+  }
+  function renderTraySearchTile_(r) {
+    var cp = customerParts_(r.customer);
+    var driverRoute = [];
+    if (r.driver) driverRoute.push('Driver: ' + formatDriversWithContacts(r.driver, r.driverContacts));
+    if (r.route) driverRoute.push('Route: ' + r.route);
+    return '<div class="tile" style="cursor:default;">' +
+      '<div><div class="name">' + escapeHtml(cp.name) + ' <span class="badge badge-tray">Fruit trays</span></div>' +
+      (cp.rest ? '<div class="meta">' + escapeHtml(cp.rest) + '</div>' : '') +
+      '<div class="meta">' + escapeHtml(r.date) + (r.truckName ? ' on ' + escapeHtml(r.truckName) : '') + '</div>' +
+      (r.products ? '<div class="meta">' + escapeHtml(r.products) + '</div>' : '') +
+      (trayResultLines_(r) ? '<div class="meta">' + escapeHtml(trayResultLines_(r)) + '</div>' : '') +
+      (driverRoute.length ? '<div class="meta">' + escapeHtml(driverRoute.join(' · ')) + '</div>' : '') +
+      '</div><div>' + trayResultBadge_(r) + '</div></div>';
+  }
+
   function renderOrderSearchResults(results) {
     var el = document.getElementById('order-search-results');
     if (results.length === 0) {
-      el.innerHTML = '<div class="empty">No matching orders found.</div>';
+      el.innerHTML = '<div class="empty">No matching orders or fruit-tray customers in the last 90 days.</div>';
       return;
     }
     el.innerHTML = results.map(function (r) {
+      if (r.kind === 'tray') return renderTraySearchTile_(r);
       var badgeClass = r.status === 'Complete' ? 'badge-complete' : (r.status === 'In Progress' ? 'badge-progress' : 'badge-pending');
       var truckLine;
       if (r.truckStatus === 'Dispatched') {
@@ -7158,7 +7212,32 @@
     var ordersEl = document.getElementById('dash-orders-' + key);
     var arrowEl = document.getElementById('dash-arrow-' + key);
     if (ordersEl) ordersEl.style.display = nowExpanded ? '' : 'none';
-    if (arrowEl) arrowEl.textContent = nowExpanded ? '▲ Hide orders' : '▼ Show orders';
+    if (arrowEl) arrowEl.textContent = (nowExpanded ? '▲ Hide ' : '▼ Show ') + (arrowEl.getAttribute('data-what') || 'orders');
+  }
+
+  function trayMatchesQuery_(x, query) {
+    return (x.customer || '').toLowerCase().indexOf(query) !== -1 || (x.products || '').toLowerCase().indexOf(query) !== -1;
+  }
+
+  // History truck card: the trip's fruit-tray customers, one per customer (build-2026-12-10-05).
+  function dashTrayRowsHtml_(trays) {
+    return trays.map(function (x) {
+      var cp = customerParts_(x.customer);
+      var status = x.deliveredAt
+        ? '<span class="badge badge-complete">Delivered ' + formatTime(x.deliveredAt) + '</span>' +
+          (x.deliveredBy ? ' <span class="hint">by ' + escapeHtml(x.deliveredBy) + '</span>' : '')
+        : (x.partDeliveredAt
+          ? '<span class="badge badge-progress">Partly delivered (' + x.deliveredLines + '/' + x.lines + ')</span>'
+          : '<span class="badge badge-pending">Not delivered</span>');
+      var counts = [];
+      var trayText = trayCountText_(x.trays, '');
+      if (trayText) counts.push((x.deliveredAt ? 'Trays dropped: ' : 'Trays ordered: ') + trayText);
+      if (x.collected) counts.push('Empty trays back: ' + trayCountText_(x.collected, 'none'));
+      return '<div class="dash-order-row"><div><div>' + escapeHtml(cp.name) + ' <span class="badge badge-tray">Fruit trays</span></div>' +
+        (x.products ? '<div class="hint">' + escapeHtml(x.products) + '</div>' : '') +
+        (counts.length ? '<div class="hint">' + escapeHtml(counts.join(' · ')) + '</div>' : '') +
+        '</div><div>' + status + '</div></div>';
+    }).join('');
   }
 
   function orderMatchesQuery_(o, query) {
@@ -7258,14 +7337,22 @@
     // than merged into the one above, so each keeps its existing
     // span+button layout instead of needing a 4-item flex row.
     var searchQuery = truckOrderSearchQueryByIdSuffix[idSuffix] || '';
+    // Tray customers on the truck (build-2026-12-10-05) are searched by name too.
     var visibleTrucks = searchQuery
-      ? tileFilteredTrucks.filter(function (t) { return t.orders.some(function (o) { return orderMatchesQuery_(o, searchQuery); }); })
+      ? tileFilteredTrucks.filter(function (t) {
+          return t.orders.some(function (o) { return orderMatchesQuery_(o, searchQuery); }) ||
+            (t.trays || []).some(function (x) { return trayMatchesQuery_(x, searchQuery); });
+        })
       : tileFilteredTrucks;
     var matchingOrderCount = searchQuery
       ? visibleTrucks.reduce(function (sum, t) { return sum + t.orders.filter(function (o) { return orderMatchesQuery_(o, searchQuery); }).length; }, 0)
       : 0;
+    var matchingTrayCount = searchQuery
+      ? visibleTrucks.reduce(function (sum, t) { return sum + (t.trays || []).filter(function (x) { return trayMatchesQuery_(x, searchQuery); }).length; }, 0)
+      : 0;
     var searchFilterBarHtml = searchQuery
       ? '<div class="dash-filter-bar"><span>Matching "' + escapeHtml(searchQuery) + '": <strong>' + matchingOrderCount + '</strong> order' + (matchingOrderCount === 1 ? '' : 's') +
+        (matchingTrayCount ? ', <strong>' + matchingTrayCount + '</strong> tray client' + (matchingTrayCount === 1 ? '' : 's') : '') +
         ' on ' + visibleTrucks.length + ' truck' + (visibleTrucks.length === 1 ? '' : 's') + '</span>' +
         '<button class="btn btn-secondary" onclick="clearHistoryOrderSearch()">Clear search</button></div>'
       : '';
@@ -7312,8 +7399,12 @@
       else if (selectedKey === 'shortPacked') ordersForDisplay = ordersForDisplay.filter(function (o) { return o.shortPackedCount > 0; });
       if (searchQuery) ordersForDisplay = ordersForDisplay.filter(function (o) { return orderMatchesQuery_(o, searchQuery); });
 
+      // Tray customers are left out under the two item-level tiles (those are about orders only).
+      var traysForDisplay = (selectedKey === 'noStock' || selectedKey === 'shortPacked') ? [] : (t.trays || []);
+      if (searchQuery) traysForDisplay = traysForDisplay.filter(function (x) { return trayMatchesQuery_(x, searchQuery); });
+
       var ordersHtml = ordersForDisplay.length === 0
-        ? '<div class="dash-order-row"><span class="hint">No orders opened on this truck.</span></div>'
+        ? (traysForDisplay.length && (searchQuery || !t.orders.length) ? '' : '<div class="dash-order-row"><span class="hint">No orders opened on this truck.</span></div>')
         : ordersForDisplay.map(function (o) {
             var badgeClass = o.status === 'Complete' ? 'badge-complete' : (o.status === 'In Progress' ? 'badge-progress' : 'badge-pending');
             // Reason text (d.reason) can still be non-empty on older rows
@@ -7347,6 +7438,11 @@
       var filterForcesExpand = selectedKey === 'noStock' || selectedKey === 'shortPacked' || !!searchQuery;
       var expanded = dashboardTruckExpanded_(idSuffix, t.sessionId, filterForcesExpand);
       var summaryParts = [ordersForDisplay.length + (ordersForDisplay.length === 1 ? ' order' : ' orders')];
+      if (traysForDisplay.length) summaryParts.push(traysForDisplay.length + (traysForDisplay.length === 1 ? ' tray client' : ' tray clients'));
+      var arrowWhat = traysForDisplay.length ? (ordersForDisplay.length ? 'orders & trays' : 'trays') : 'orders';
+      if (traysForDisplay.length) {
+        ordersHtml += '<div class="dash-order-row dash-tray-head"><strong>Fruit tray clients</strong></div>' + dashTrayRowsHtml_(traysForDisplay);
+      }
       if (t.noStockTotal > 0) summaryParts.push(t.noStockTotal + ' no-stock');
       if (t.shortPackedTotal > 0) summaryParts.push(t.shortPackedTotal + ' short-packed');
 
@@ -7355,7 +7451,7 @@
           '<div><div class="dash-truck-title">' + escapeHtml(t.truckName) + '</div>' +
           '<div class="dash-truck-meta">' + metaParts.map(escapeHtml).join(' &middot; ') + '</div>' +
           '<div class="dash-truck-summary">' + escapeHtml(summaryParts.join(' · ')) +
-            ' <span class="dash-truck-arrow" id="dash-arrow-' + truckKey + '">' + (expanded ? '▲ Hide orders' : '▼ Show orders') + '</span>' +
+            ' <span class="dash-truck-arrow" id="dash-arrow-' + truckKey + '" data-what="' + arrowWhat + '">' + (expanded ? '▲ Hide ' : '▼ Show ') + arrowWhat + '</span>' +
           '</div></div>' +
           '<span class="badge ' + statusBadgeClass + '">' + escapeHtml(t.status) + '</span>' +
         '</div>' +

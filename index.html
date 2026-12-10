@@ -1704,11 +1704,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-10-03';
+  var BUILD_VERSION = 'build-2026-12-10-04';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-10.3';
+  var SITE_VERSION = '2026-12-10.4';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -2843,9 +2843,23 @@
     });
   }
 
+  // The driver's merged fruit-tray stop (routeStops item) that holds this tray stop id, if the server sends one.
+  function driverTrayGroup_(trayStopId) {
+    var found = null;
+    ((driverData && driverData.trips) || []).forEach(function (t) {
+      (t.routeStops || []).forEach(function (st) {
+        if (st.kind === 'tray' && (st.id === trayStopId || (st.ids || []).indexOf(trayStopId) !== -1)) found = st;
+      });
+    });
+    return found;
+  }
+
   function openTrayCollect(sessionId, trayStopId) {
     var stop = null;
-    (driverData.trips || []).forEach(function (t) { (t.trayStops || []).forEach(function (st) { if (st.trayStopId === trayStopId) stop = st; }); });
+    // One stop per customer (build-2026-12-10-04): the merged stop's trays add up all of that customer's lines.
+    var grouped = driverTrayGroup_(trayStopId);
+    if (grouped) stop = grouped;
+    else (driverData.trips || []).forEach(function (t) { (t.trayStops || []).forEach(function (st) { if (st.trayStopId === trayStopId) stop = st; }); });
     trayCollectTarget = { sessionId: sessionId, trayStopId: trayStopId };
     document.getElementById('tray-collect-customer').textContent = stop ? customerParts_(stop.customer).name : '';
     document.getElementById('tray-collect-dropping').textContent = stop && stop.trays
@@ -2995,7 +3009,7 @@
     var stopLabel = '';
     (driverData.trips || []).forEach(function (t) {
       t.stops.forEach(function (st) { if (orderCheckId && st.orderCheckId === orderCheckId) stopLabel = st.customer + ' - ' + st.orderNumber; });
-      (t.trayStops || []).forEach(function (st) { if (trayStopId && st.trayStopId === trayStopId) stopLabel = st.customer + ' - fruit trays'; });
+      (t.trayStops || []).forEach(function (st) { if (trayStopId && st.trayStopId === trayStopId) stopLabel = customerParts_(st.customer).name + ' - fruit trays'; });
     });
     document.getElementById('driver-report-title').textContent = atCustomer ? 'Problem at a customer' : 'Road / vehicle incident';
     document.getElementById('driver-report-sub').textContent = atCustomer ? stopLabel : 'Management sees this on the Dashboard straight away.';

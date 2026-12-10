@@ -2703,3 +2703,12 @@ Julian (dispatcher): a trip is loaded on one truck, then the trucks get changed 
 - The mark counts for the order's delivery day only (moved to another day in Sage = outstanding again on the new day). If the
   order goes out on a truck after all it counts as dispatched. Kept 45 days, then archived. Server: `markOrderNotDispatched` /
   `unmarkOrderNotDispatched` (dailyfruit-ops).
+
+## Fruit trays: one stop per customer (build-2026-12-10-04)
+
+- Shane: Zoho sends each product line as its own tray stop, so a client getting biltong, nuts, droewors, mango and a tray
+  showed as 5 stops, each with its own Delivered and empty-trays question. Now a customer's lines on a truck that day are
+  ONE stop: all products listed, one Delivered tap (records every line), one empty-trays question showing the trays from all
+  lines, one Undo. Live deliveries, the board's and Dashboard's tray counts and the Cape Town truck picker count customers.
+- Wooden Trays at Customers (Dashboard, server only, same day): one delivery per customer per day, and "nothing collected"
+  only counts when trays were out before the visit.

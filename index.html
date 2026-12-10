@@ -579,6 +579,19 @@
     .board-order-chip.chip-match { border-color: var(--green); background: #eef5ef; box-shadow: 0 0 0 2px var(--green) inset; }
     /* Collect button on Unassigned orders (build-2026-11-10-07). */
     .chip-collect-btn { margin-left: auto; flex-shrink: 0; padding: 4px 10px; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; background: #fff; cursor: pointer; }
+    /* Can't dispatch (build-2026-12-10-03): reason window, board list, badge. */
+    .chip-nd-btn { flex-shrink: 0; margin-left: auto; padding: 4px 10px; font-size: 12px; border: 1px solid #e3b7b2; color: var(--red); border-radius: 6px; background: #fff; cursor: pointer; }
+    .chip-collect-btn + .chip-nd-btn { margin-left: 6px; }
+    .nd-board { margin-top: 14px; border-top: 1px dashed var(--border); padding-top: 10px; }
+    .nd-board-title { font-size: 13px; font-weight: 600; color: var(--muted, #5f6368); margin-bottom: 6px; }
+    .nd-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fbf7f6; margin-bottom: 6px; font-size: 14px; }
+    .nd-row .nd-why { font-size: 13px; color: var(--red); margin-top: 2px; }
+    .nd-row .nd-note { font-size: 13px; margin-top: 2px; }
+    .nd-row button { flex-shrink: 0; padding: 4px 10px; font-size: 12px; }
+    .nd-reasons label { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-top: 1px solid var(--border); font-size: 15px; cursor: pointer; }
+    .nd-reasons label:first-child { border-top: none; }
+    .nd-reasons input { width: 18px; height: 18px; flex-shrink: 0; }
+    .badge-nd { background: #fbe9e7; color: var(--red); }
     .collect-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--border); }
     .collect-item .desc { font-size: 15px; }
     .collect-item-actions { display: flex; gap: 6px; flex-shrink: 0; }
@@ -721,6 +734,7 @@
           <input type="text" id="board-order-search" placeholder="Search orders (number or customer)..." oninput="renderTruckBoard()"
             style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font-size:14px; margin-bottom:10px;">
           <div id="board-unassigned-list" class="drop-zone" data-zone="unassigned"></div>
+          <div id="board-nd-list"></div>
         </div>
       </div>
     </div>
@@ -746,6 +760,23 @@
       <div class="error" id="collect-error"></div>
       <button class="btn btn-primary btn-block" id="collect-submit-btn" style="margin:10px 0;" onclick="submitCollection()">Mark collected</button>
       <button class="btn btn-secondary btn-block" onclick="closeCollectModal()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Can't dispatch (build-2026-12-10-03): an order loaded for a day that
+       could not go out - recorded with a reason so the day can be finished.
+       Admin / Dispatch Manager. -->
+  <div class="modal-backdrop" id="nd-modal">
+    <div class="modal">
+      <h3 style="margin-top:0;">Can't dispatch this order</h3>
+      <div id="nd-order-title" style="font-weight:600;"></div>
+      <p class="hint" style="margin-top:4px;">It comes off the Unassigned list and isn't counted as outstanding or overdue for its delivery day. You can undo it.</p>
+      <div class="nd-reasons" id="nd-reasons"></div>
+      <label class="hint" for="nd-note" style="display:block; margin-top:8px;">Note <span id="nd-note-need">(optional)</span></label>
+      <textarea id="nd-note" rows="2" maxlength="300" oninput="document.getElementById('nd-error').textContent=''" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:14px; font-family:inherit;"></textarea>
+      <div class="error" id="nd-error"></div>
+      <button class="btn btn-primary btn-block" id="nd-submit-btn" style="margin:10px 0;" onclick="submitNotDispatched()">Save</button>
+      <button class="btn btn-secondary btn-block" onclick="closeNotDispatchedModal()">Cancel</button>
     </div>
   </div>
 
@@ -1673,11 +1704,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-10-02';
+  var BUILD_VERSION = 'build-2026-12-10-03';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-10.2';
+  var SITE_VERSION = '2026-12-10.3';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -1836,6 +1867,7 @@
     updateChecker: true, updateTruck: true, updateDriver: true, deleteChecker: true,
     deleteTruck: true, deleteDriver: true, saveDataSourceConfig: true,
     markOrderCollected: true, unmarkOrderCollected: true,
+    markOrderNotDispatched: true, unmarkOrderNotDispatched: true,
     // listPackingIssuesForDate/listTruckIssuesForDate and their Dashboard
     // equivalents listOpenPackingIssues/listOpenTruckIssues are plain reads,
     // and setPackingIssueStatus/setTruckIssueStatus overwrite-by-ID (or
@@ -2368,6 +2400,118 @@
   }
 
   function closeCollectModal() { document.getElementById('collect-modal').classList.remove('active'); }
+
+  // ------------------------------------------------------------------
+  // CAN'T DISPATCH (build-2026-12-10-03, Shane: "orders loaded for a day
+  // that were unable to be dispatched - managers need an unable to dispatch
+  // option with a reason to finish up a day"). Server: markOrderNotDispatched
+  // / unmarkOrderNotDispatched (Admin + Dispatch Manager). The mark counts
+  // for the order's delivery day only; if it goes out after all it counts as
+  // dispatched.
+  // ------------------------------------------------------------------
+  var ND_REASONS_FALLBACK_ = ['Customer closed / not receiving', 'Customer cancelled the order', 'Stock not available / not packed',
+    'No truck or driver available', 'Account on hold', 'Delivery moved to another day', 'Other'];
+  var ndTarget = null; // { orderId, after: function }
+
+  function canMarkNotDispatched_() { return state.role === 'Admin' || state.role === 'Dispatch Manager'; }
+
+  function openNotDispatched_(o, reasons, after) {
+    ndTarget = { orderId: o.orderId, after: after };
+    document.getElementById('nd-order-title').innerHTML = escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber);
+    var list = (reasons && reasons.length) ? reasons : ND_REASONS_FALLBACK_;
+    var cur = o.notDispatchedReason || '';
+    document.getElementById('nd-reasons').innerHTML = list.map(function (r) {
+      return '<label><input type="radio" name="nd-reason" value="' + escapeHtml(r) + '"' + (r === cur ? ' checked' : '') + ' onchange="ndReasonChanged_()"> ' + escapeHtml(r) + '</label>';
+    }).join('');
+    document.getElementById('nd-note').value = o.notDispatchedNote || '';
+    document.getElementById('nd-error').textContent = '';
+    ndReasonChanged_();
+    document.getElementById('nd-modal').classList.add('active');
+  }
+
+  function ndPickedReason_() {
+    var el = document.querySelector('#nd-reasons input[name="nd-reason"]:checked');
+    return el ? el.value : '';
+  }
+
+  function ndReasonChanged_() {
+    document.getElementById('nd-note-need').textContent = ndPickedReason_() === 'Other' ? '(required for Other)' : '(optional)';
+    document.getElementById('nd-error').textContent = '';
+  }
+
+  function openNotDispatchedFromBoard(orderId) {
+    var o = (boardData.unassignedOrders || []).filter(function (x) { return String(x.orderId) === String(orderId); })[0];
+    if (!o) return;
+    openNotDispatched_(o, boardData.notDispatchedReasons, loadTruckBoard);
+  }
+
+  function openNotDispatchedFromDash(orderId, idSuffix) {
+    var o = fulfillmentOrdersById[idSuffix][orderId];
+    if (!o) return;
+    openNotDispatched_(o, (fulfillmentDataByIdSuffix[idSuffix] || {}).notDispatchedReasons, function () {
+      if (idSuffix === '-history') loadHistory(); else loadDashboard();
+    });
+  }
+
+  function submitNotDispatched() {
+    var reason = ndPickedReason_();
+    var note = document.getElementById('nd-note').value.trim();
+    var err = document.getElementById('nd-error');
+    if (!reason) { err.textContent = 'Pick a reason.'; return; }
+    if (reason === 'Other' && !note) { err.textContent = 'Type what happened (Other needs a note).'; return; }
+    err.textContent = '';
+    var target = ndTarget;
+    callApi('markOrderNotDispatched', [target.orderId, reason, note]).then(function () {
+      closeNotDispatchedModal();
+      if (target.after) target.after();
+    }).catch(function (e) {
+      err.textContent = e.message || String(e);
+    });
+  }
+
+  function closeNotDispatchedModal() { document.getElementById('nd-modal').classList.remove('active'); }
+
+  // where: 'board' | '' (Dashboard) | '-history'
+  function undoNotDispatched(orderId, where, label) {
+    if (!confirm('Undo "can\'t dispatch" for ' + label + '? It counts as outstanding again.')) return;
+    callApi('unmarkOrderNotDispatched', [orderId]).then(function () {
+      if (where === 'board') loadTruckBoard(); else if (where === '-history') loadHistory(); else loadDashboard();
+    }).catch(showFatalError);
+  }
+
+  function ndWhyHtml_(reason, note, by, at) {
+    return '<div class="nd-why">' + escapeHtml(reason || '') + '</div>' +
+      (note ? '<div class="nd-note">' + escapeHtml(note) + '</div>' : '') +
+      ((by || at) ? '<div class="hint">' + (by ? escapeHtml(by) : '') + (at ? (by ? ', ' : '') + formatTime(at) : '') + '</div>' : '');
+  }
+
+  function ndUndoBtn_(orderId, where, label) {
+    return canMarkNotDispatched_()
+      ? '<button class="btn btn-secondary" onclick="undoNotDispatched(' + jsStrAttr_(orderId) + ', \'' + where + '\', ' + jsStrAttr_(label) + ')">Undo</button>'
+      : '';
+  }
+
+  // Board: under Unassigned, the orders marked can't-dispatch for today.
+  function renderBoardNotDispatched_() {
+    var el = document.getElementById('board-nd-list');
+    if (!el) return;
+    var list = boardData.notDispatchedOrders || [];
+    if (!list.length) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="nd-board"><div class="nd-board-title">Can\'t dispatch (' + list.length + ')</div>' +
+      list.map(function (o) {
+        var label = o.orderNumber + ' - ' + o.customer;
+        return '<div class="nd-row"><div><div>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) + '</div>' +
+          ndWhyHtml_(o.reason, o.note, o.by, o.at) + '</div>' + ndUndoBtn_(o.orderId, 'board', label) + '</div>';
+      }).join('') + '</div>';
+  }
+
+  // Dashboard / History "Not dispatched" tile drilldown row.
+  function notDispatchedRow_(o, idSuffix) {
+    var label = o.orderNumber + ' - ' + o.customer;
+    return '<div class="nd-row"><div><div>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) + '</div>' +
+      ndWhyHtml_(o.notDispatchedReason, o.notDispatchedNote, o.notDispatchedBy, o.notDispatchedAt) + '</div>' +
+      ndUndoBtn_(o.orderId, idSuffix, label) + '</div>';
+  }
 
   // ------------------------------------------------------------------
   // DRIVER (build-2026-11-10-01)
@@ -3201,6 +3345,8 @@
       productionWarningBadge(o) +
       (o.amended ? ' <span class="badge badge-pack-overdue">Changed in Sage</span>' : '') + '</span>' +
       (showCollect && !saving ? '<button class="chip-collect-btn" onclick="openCollection(' + jsStrAttr_(o.orderId) + ')">Collect</button>' : '') +
+      (showCollect && !saving && canMarkNotDispatched_() && boardData.notDispatchedReasons
+        ? '<button class="chip-nd-btn" onclick="openNotDispatchedFromBoard(' + jsStrAttr_(o.orderId) + ')">Can\'t dispatch</button>' : '') +
       '</div>';
   }
 
@@ -3429,6 +3575,7 @@
       unassignedEl.innerHTML = '<div class="empty">No order matches "' + escapeHtml(orderQueryRaw) + '".</div>';
     }
 
+    renderBoardNotDispatched_();
     attachBoardDragHandlers();
     renderScorecard();
   }
@@ -3675,7 +3822,7 @@
   function startBoardDrag(e, chip) {
     // The Collect button sits inside a draggable chip - let its tap through
     // as a normal click instead of starting a drag.
-    if (e.target && e.target.closest && e.target.closest('.chip-collect-btn')) return;
+    if (e.target && e.target.closest && e.target.closest('.chip-collect-btn, .chip-nd-btn')) return;
     e.preventDefault();
     var rect = chip.getBoundingClientRect();
     var ghost = chip.cloneNode(true);
@@ -6795,7 +6942,7 @@
   function renderFulfillmentOverview(data, idSuffix) {
     fulfillmentDataByIdSuffix[idSuffix] = data;
     fulfillmentOrdersById[idSuffix] = {};
-    data.today.outstanding.concat(data.overdueWarnings).forEach(function (o) { fulfillmentOrdersById[idSuffix][o.orderId] = o; });
+    data.today.outstanding.concat(data.overdueWarnings, data.today.notDispatched || []).forEach(function (o) { fulfillmentOrdersById[idSuffix][o.orderId] = o; });
 
     // Dashboard always passes today's date (always "today" wording);
     // History passes whichever date is picked there - swap the wording
@@ -6819,6 +6966,10 @@
       statTile(t.total, 'Orders due ' + dayLabel, false, { onclick: "selectFulfillmentTile('" + idSuffix + "', 'total')", selected: sel === 'total' }) +
       statTile(t.dispatchedCount, 'Dispatched', false, { onclick: "selectFulfillmentTile('" + idSuffix + "', 'dispatched')", selected: sel === 'dispatched' }) +
       statTile(t.collectedCount, 'Collected', false, { onclick: "selectFulfillmentTile('" + idSuffix + "', 'collected')", selected: sel === 'collected' }) +
+      // Can't dispatch (build-2026-12-10-03): accounted for with a reason.
+      (t.notDispatched
+        ? statTile(t.notDispatchedCount || 0, 'Not dispatched', false, { onclick: "selectFulfillmentTile('" + idSuffix + "', 'notDispatched')", selected: sel === 'notDispatched' })
+        : '') +
       statTile(t.outstandingCount, 'Outstanding', t.outstandingCount > 0, { onclick: "selectFulfillmentTile('" + idSuffix + "', 'outstanding')", selected: sel === 'outstanding' }) +
       // The outstanding orders that were never put on a truck at all
       // (build-2026-11-10-08) - for a past day, the orders left unassigned.
@@ -6847,7 +6998,7 @@
     renderFulfillmentOverview(fulfillmentDataByIdSuffix[idSuffix], idSuffix);
   }
 
-  var FULFILLMENT_TILE_LABELS = { total: 'Orders due', dispatched: 'Dispatched', collected: 'Collected', outstanding: 'Outstanding', overdue: 'Overdue' };
+  var FULFILLMENT_TILE_LABELS = { total: 'Orders due', dispatched: 'Dispatched', collected: 'Collected', notDispatched: 'Not dispatched', outstanding: 'Outstanding', overdue: 'Overdue' };
 
   // Outstanding/Overdue are the two "needs action" tiles - their drilldown
   // shows the same actionable Mark-Collected row (fulfillmentOrderRow) the
@@ -6881,16 +7032,19 @@
       '<button class="btn btn-secondary" onclick="selectFulfillmentTile(\'' + idSuffix + '\', \'' + key + '\')">Close</button></div>' +
       (list.length === 0
         ? '<div class="empty">Nothing in this category.</div>'
-        : (actionable
+        : (key === 'notDispatched'
+          ? list.map(function (o) { return notDispatchedRow_(o, idSuffix); }).join('')
+          : actionable
           ? list.map(function (o) { return fulfillmentOrderRow(o, key === 'overdue', idSuffix); }).join('')
           : '<div class="dash-drilldown-list">' + list.map(function (o) {
               var badge = o.dispatched ? '<span class="badge badge-dispatched">Dispatched</span>' :
                 o.collected ? '<span class="badge badge-complete">Collected</span>' :
+                o.notDispatched ? '<span class="badge badge-nd">Not dispatched</span>' :
                 '<span class="badge badge-pending">Outstanding</span>';
               var collectedLine = o.collected && o.collectedAt
                 ? '<div class="hint">Collected ' + formatTime(o.collectedAt) + (o.collectedBy ? ' by ' + escapeHtml(o.collectedBy) : '') + '</div>' +
                   (o.notHandedOver ? '<div class="late-reason-line">Not handed over: ' + escapeHtml(o.notHandedOver) + '</div>' : '')
-                : '';
+                : (o.notDispatched ? '<div class="hint" style="color:var(--red);">' + escapeHtml(o.notDispatchedReason) + (o.notDispatchedNote ? ': ' + escapeHtml(o.notDispatchedNote) : '') + '</div>' : '');
               return '<div class="dash-order-row"><div>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) + collectedLine + '</div><div>' + badge + '</div></div>';
             }).join('') + '</div>')) +
       '</div>';
@@ -6905,7 +7059,10 @@
       : '';
     return '<div class="dash-order-row"><div>' + escapeHtml(o.orderNumber) + ' - ' + escapeHtml(o.customer) + blendidTag_(o.orderNumber) +
       (showDate ? ' <span class="hint">(due ' + escapeHtml(o.deliveryDate) + ')</span>' : '') + whereLine + '</div>' +
-      '<div><button class="btn btn-secondary" style="padding:6px 10px; font-size:13px;" onclick="collectOrderUi(\'' + o.orderId + '\', \'' + idSuffix + '\')">Mark Collected</button></div></div>';
+      '<div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">' +
+      (canMarkNotDispatched_() && !o.onTruck && (fulfillmentDataByIdSuffix[idSuffix] || {}).notDispatchedReasons
+        ? '<button class="btn btn-secondary" style="padding:6px 10px; font-size:13px; color:var(--red);" onclick="openNotDispatchedFromDash(' + jsStrAttr_(o.orderId) + ', \'' + idSuffix + '\')">Can\'t dispatch</button>' : '') +
+      '<button class="btn btn-secondary" style="padding:6px 10px; font-size:13px;" onclick="collectOrderUi(\'' + o.orderId + '\', \'' + idSuffix + '\')">Mark Collected</button></div></div>';
   }
 
   function collectOrderUi(orderId, idSuffix) {

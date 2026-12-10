@@ -2688,3 +2688,18 @@ Julian (dispatcher): a trip is loaded on one truck, then the trucks get changed 
   "Johannesburg | Cape Town", the site you're on filled white; tap the other half to go there. Same switch on the Dashboard,
   the Assign orders board and Cape Town Dispatch (ids `admin-cpt-btn`, `board-cpt-btn`, `cpt-admin-btn`, shown as before:
   Admin only). Phones show JHB | CPT.
+
+## Can't dispatch, with a reason (build-2026-12-10-03)
+
+- Shane: orders loaded for a day sometimes can't go out; to finish a day (every order accounted for) the managers need an
+  "unable to dispatch" option with a reason. Admin and Dispatch Manager only.
+- Assign orders board: every Unassigned order has a red **Can't dispatch** button beside Collect. It opens a window with the
+  reason (Customer closed / not receiving, Customer cancelled the order, Stock not available / not packed, No truck or driver
+  available, Account on hold, Delivery moved to another day, Other) and a note (required for Other). The order leaves
+  Unassigned and is listed under **Can't dispatch (N)** below it with reason, note, who and when, and an **Undo**.
+- Dashboard / History "dispatched vs outstanding": new clickable **Not dispatched** tile (reason, note, who, Undo); those orders
+  are no longer Outstanding, Not on a truck or Overdue. Outstanding / Not on a truck / Overdue rows have a **Can't dispatch**
+  button beside Mark Collected (not on an order sitting on a truck: take it off first).
+- The mark counts for the order's delivery day only (moved to another day in Sage = outstanding again on the new day). If the
+  order goes out on a truck after all it counts as dispatched. Kept 45 days, then archived. Server: `markOrderNotDispatched` /
+  `unmarkOrderNotDispatched` (dailyfruit-ops).

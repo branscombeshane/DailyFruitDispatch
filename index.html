@@ -1706,11 +1706,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-10-05';
+  var BUILD_VERSION = 'build-2026-12-11-01';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-10.5';
+  var SITE_VERSION = '2026-12-11.1';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -6139,9 +6139,9 @@
       (cpt ? '<h3 style="margin-top:0;">Drivers not signed in today (' + d.notIn.length + ' of ' + total + ')</h3>' +
         '<p class="hint" style="margin-top:0;">Active Cape Town drivers who haven\'t opened the Dispatch app today, so they haven\'t picked a truck. Drivers who are off today are on this list too.</p>'
       : '<h3 style="margin-top:0;">Drivers not in the app today (' + d.notIn.length + ' of ' + total + ')</h3>' +
-        '<p class="hint" style="margin-top:0;">Drivers named on today\'s trucks who haven\'t opened the Dispatch app yet. Trucks that have left are listed first.</p>') +
+        '<p class="hint" style="margin-top:0;">Drivers named on today\'s trucks who haven\'t opened the Dispatch app yet. Drivers whose truck is dispatched are listed first.</p>') +
       (d.notIn.length ? d.notIn.map(function (x) {
-        return row(x, cpt ? '' : '<span class="badge ' + (x.dispatched ? 'badge-pack-overdue">Truck left' : 'badge-pending">Loading') + '</span>');
+        return row(x, cpt ? '' : '<span class="badge ' + (x.dispatched ? 'badge-pack-overdue">Dispatched' : 'badge-pending">Loading') + '</span>');
       }).join('') : '<div class="hint">' + (cpt ? 'Every Cape Town driver has signed in today.' : 'Every driver on today\'s trucks has opened the app.') + '</div>') +
       (d.notOnList.length ? '<div style="font-weight:600; margin-top:10px;">Typed on a trip but not on the Drivers list (' + d.notOnList.length + ')</div>' +
         '<div class="hint">These names don\'t match any driver, so they can\'t have a login. Pick drivers from the list on the trip.</div>' +

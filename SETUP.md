@@ -2724,3 +2724,8 @@ Julian (dispatcher): a trip is loaded on one truck, then the trucks get changed 
   "Delivered HH:MM by driver", "Partly delivered" or "Not delivered". The summary reads "N orders · M tray clients" and
   the toggle "Show orders & trays". The truck search box also matches tray customers. Tray clients are hidden under the
   "no-stock" and "short-packed" tiles (those are about orders only).
+
+## Drivers not in the app: "Dispatched" badge (build-2026-12-11-01)
+
+- Shane: the badge on "Drivers not in the app today" now says "Dispatched" instead of "Truck left" (the driver's truck has
+  been dispatched today); the hint reads "Drivers whose truck is dispatched are listed first." Text only.

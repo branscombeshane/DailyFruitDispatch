@@ -188,6 +188,9 @@
     .badge-blendid { background: #6b3fa0; color: #fff; }
     .badge-tray { background: #eef5ef; color: var(--green-dark); }
     .dash-tray-head { background: #f6f8f6; }
+    .tray-roster-row { cursor: pointer; }
+    .tray-roster-row:hover { background: #f6f8f6; }
+    .tray-visit-missed { background: #fdf3f2; }
     .board-order-chip.chip-blendid { border-left: 4px solid #6b3fa0; background: #f5effb; }
 
     /* Select-a-truck tile: when a truck has run more than one trip today,
@@ -768,6 +771,16 @@
   <!-- Can't dispatch (build-2026-12-10-03): an order loaded for a day that
        could not go out - recorded with a reason so the day can be finished.
        Admin / Dispatch Manager. -->
+  <!-- Trays at Customers: one customer's deliveries and what came back (build-2026-12-11-02). -->
+  <div class="modal-backdrop" id="tray-cust-modal" onclick="if (event.target === this) closeTrayCustomer()">
+    <div class="modal">
+      <h3 style="margin:0;" id="tray-cust-title"></h3>
+      <div class="hint" id="tray-cust-rest"></div>
+      <div id="tray-cust-body"></div>
+      <button class="btn btn-secondary btn-block" style="margin-top:10px;" onclick="closeTrayCustomer()">Close</button>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="nd-modal">
     <div class="modal">
       <h3 style="margin-top:0;">Can't dispatch this order</h3>
@@ -997,15 +1010,15 @@
     </div>
   </div>
 
-  <!-- Driver: empty wooden trays collected at a fruit-tray stop
+  <!-- Driver: empty trays collected at a fruit-tray stop
        (build-2026-11-11-02) - asked every time a tray stop is marked
-       delivered; feeds the Dashboard's Wooden Trays roster. -->
+       delivered; feeds the Dashboard's Trays at Customers roster. -->
   <div class="modal-backdrop" id="tray-collect-modal">
     <div class="modal">
       <h3 style="margin-top:0;">Empty trays collected</h3>
       <div id="tray-collect-customer" style="font-weight:600;"></div>
       <p class="hint" id="tray-collect-dropping"></p>
-      <p class="hint" style="margin-top:0;">How many empty wooden trays did you pick up from the last delivery? Enter 0 if none.</p>
+      <p class="hint" style="margin-top:0;">How many empty trays did you pick up from the last delivery? Enter 0 if none.</p>
       <div class="tray-field-row"><label for="tray-collect-small">Small</label><input type="number" inputmode="numeric" min="0" id="tray-collect-small" value="0"></div>
       <div class="tray-field-row"><label for="tray-collect-medium">Medium</label><input type="number" inputmode="numeric" min="0" id="tray-collect-medium" value="0"></div>
       <div class="tray-field-row"><label for="tray-collect-large">Large</label><input type="number" inputmode="numeric" min="0" id="tray-collect-large" value="0"></div>
@@ -1706,11 +1719,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-11-01';
+  var BUILD_VERSION = 'build-2026-12-11-02';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-11.1';
+  var SITE_VERSION = '2026-12-11.2';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -6730,7 +6743,7 @@
     }).catch(function (err) { dashCounts.trayLoaded = true; updateDashTabs(); ignoreUnknownAction_(err); });
   }
 
-  // Wooden trays at customers (build-2026-11-11-02): per customer, trays
+  // Trays at customers (build-2026-11-11-02): per customer, trays
   // dropped off vs empty trays collected by drivers, worst first - mainly
   // customers with several deliveries in a row and nothing collected.
   var trayRosterData = null;
@@ -6752,15 +6765,18 @@
       return bits.length ? bits.join(', ') : '0';
     };
     el.innerHTML = '<div class="card">' +
-      '<h3 style="margin-top:0;">Wooden Trays at Customers</h3>' +
+      '<h3 style="margin-top:0;">Trays at Customers</h3>' +
       '<p class="hint" style="margin-top:0;">Trays dropped off (from the Zoho products) minus empty trays drivers collected, since ' +
         escapeHtml(formatDateForDisplay(data.since)) + '. Customers with several deliveries in a row and nothing collected are listed first' +
         (problem ? ' - <strong style="color:var(--red);">' + problem + ' customer(s) with 2+ deliveries and nothing back</strong>' : '') + '. ' +
-        'Trays already out before tracking started aren\'t counted, so early on a customer can show fewer out (or below 0) than they really have.</p>' +
+        'Trays already out before tracking started aren\'t counted, so early on a customer can show fewer out (or below 0) than they really have. ' +
+        'Tap a customer to see each delivery and what came back.</p>' +
       '<input type="text" id="tray-roster-search' + sfx + '" placeholder="Search customer" value="' + escapeHtml(q) + '" oninput="renderTrayRoster()" style="margin-bottom:8px;">' +
       shown.map(function (c) {
         var cp = customerParts_(c.customer);
-        return '<div class="dash-order-row"><div><div>' + escapeHtml(cp.name) + (c.truck ? ' <span class="hint">(' + escapeHtml(c.truck) + ')</span>' : '') + '</div>' +
+        // Address line (build-2026-12-11-02): the same company at several addresses is several customers.
+        return '<div class="dash-order-row tray-roster-row" onclick="openTrayCustomer(' + jsStrAttr_(c.customer) + ')"><div><div>' + escapeHtml(cp.name) + (c.truck ? ' <span class="hint">(' + escapeHtml(c.truck) + ')</span>' : '') + '</div>' +
+          (cp.rest ? '<div class="hint">' + escapeHtml(cp.rest) + '</div>' : '') +
           '<div class="hint">' + c.deliveries + ' deliver' + (c.deliveries === 1 ? 'y' : 'ies') + (c.lastDelivery ? ', last ' + escapeHtml(formatDateForDisplay(c.lastDelivery)) : '') +
             (c.collectionVisits ? ' · ' + c.collectionVisits + ' collection-only visit' + (c.collectionVisits === 1 ? '' : 's') : '') +
             ' · last trays back: ' + (c.lastCollection ? escapeHtml(formatDateForDisplay(c.lastCollection)) : 'never') + '</div>' +
@@ -6775,6 +6791,40 @@
     var input = document.getElementById('tray-roster-search' + sfx);
     if (q && input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
   }
+
+  // Trays at Customers: tap a customer (build-2026-12-11-02) -> every delivery / collection visit, newest first, with
+  // trays dropped, empties back and what was still out after it; the visits counted as "nothing collected" in red.
+  function trayCountsOrDash_(o) { var t = trayCountText_(o, ''); return t || '-'; }
+  function openTrayCustomer(customer) {
+    var cp = customerParts_(customer);
+    var c = ((trayRosterData && trayRosterData.customers) || []).filter(function (x) { return x.customer === customer; })[0];
+    document.getElementById('tray-cust-title').textContent = cp.name;
+    document.getElementById('tray-cust-rest').textContent = cp.rest || '';
+    var body = document.getElementById('tray-cust-body');
+    body.innerHTML = '<div class="hint">Loading...</div>';
+    document.getElementById('tray-cust-modal').classList.add('active');
+    callApi('getTrayRoster', [cptScreenActive_() ? 'Cpt' : '', customer]).then(function (data) {
+      var visits = (data && data.visits) || [];
+      var now = ((data.customers || []).filter(function (x) { return x.customer === customer; })[0]) || c;
+      var head = now
+        ? '<div style="margin:6px 0 10px;"><strong>' + escapeHtml(trayCountText_(now.out, '0')) + '</strong> out now' +
+            (now.missedInARow >= 1 ? ' · <span style="color:var(--red);">' + now.missedInARow + ' deliver' + (now.missedInARow === 1 ? 'y' : 'ies') + ' in a row with nothing collected</span>' : '') +
+            ' · last trays back: ' + (now.lastCollection ? escapeHtml(formatDateForDisplay(now.lastCollection)) : 'never') + '</div>'
+        : '';
+      if (!visits.length) { body.innerHTML = head + '<div class="hint">No deliveries recorded for this customer.</div>'; return; }
+      body.innerHTML = head + visits.map(function (v) {
+        var what = v.collection ? 'Collection only' : 'Delivery';
+        var who = [v.truck, v.driver].filter(Boolean).join(' · ');
+        var back = !v.asked ? 'not asked (older app)' : trayCountText_(v.collected, 'none');
+        return '<div class="dash-order-row' + (v.missed ? ' tray-visit-missed' : '') + '"><div>' +
+          '<div><strong>' + escapeHtml(formatDateForDisplay(v.date)) + '</strong> · ' + what + (who ? ' <span class="hint">(' + escapeHtml(who) + ')</span>' : '') + '</div>' +
+          '<div class="hint">' + (v.collection ? '' : 'Dropped: ' + escapeHtml(trayCountsOrDash_(v.delivered)) + ' · ') + 'Empties back: ' + escapeHtml(back) + '</div>' +
+          (v.missed ? '<div class="late-reason-line">Nothing collected</div>' : '') +
+          '</div><div style="text-align:right;"><strong>' + escapeHtml(trayCountText_(v.outAfter, '0')) + '</strong><div class="hint">out after</div></div></div>';
+      }).join('');
+    }).catch(function (err) { body.innerHTML = '<div class="error">' + escapeHtml(err && err.message ? err.message : String(err)) + '</div>'; });
+  }
+  function closeTrayCustomer() { document.getElementById('tray-cust-modal').classList.remove('active'); }
 
   // History mirrors loadDashboard's shape (same render functions, same
   // idSuffix-isolation pattern) but for whichever day is picked, using the

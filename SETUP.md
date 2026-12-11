@@ -2729,3 +2729,13 @@ Julian (dispatcher): a trip is loaded on one truck, then the trucks get changed 
 
 - Shane: the badge on "Drivers not in the app today" now says "Dispatched" instead of "Truck left" (the driver's truck has
   been dispatched today); the hint reads "Drivers whose truck is dispatched are listed first." Text only.
+
+## Trays at Customers: renamed, address shown, tap for details (build-2026-12-11-02)
+
+- Shane: "Wooden Trays at Customers" is now "Trays at Customers" (the driver's empty-trays question says "empty trays" too).
+- Each customer shows its contact / address line under the name: the same company at several addresses (Investec, Nedbank,
+  Standard Bank) is several customers, and before this they looked like duplicates.
+- Tapping a customer opens their visits, newest first (server `getTrayRoster(branch, customer)` -> `visits`): date,
+  delivery or collection-only, truck and driver, trays dropped, empties back ("not asked (older app)" where the driver
+  wasn't asked), and how many were still out after that visit. The deliveries counted in "N deliveries in a row with
+  nothing collected" are shaded red with "Nothing collected". Same on the Cape Town screen.

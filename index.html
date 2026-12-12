@@ -485,11 +485,12 @@
       .dash-tabpane[data-dtab="issues"] > div:empty { display: none; }
       .dash-tabpane[data-dtab="issues"] > #dash-issues-empty, .dash-tabpane[data-dtab="issues"] > #amended-after-dispatch { grid-column: 1 / -1; }
 
-      /* History: day tiles | orders due, then the timeline beside the issue lists, then the trucks. */
-      #admin-history { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
-      #admin-history > .hist-summary { grid-column: 1; }
-      #admin-history > .hist-timeline { grid-column: 1; }
-      #admin-history > .hist-full, #admin-history > #dashboard-trucks-history { grid-column: 1 / -1; }
+      /* History (build-2026-12-12-01): tabs, one section at a time. Issues two-up like the Dashboard; empty lists take no space. */
+      .hist-tabpane[data-htab="issues"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+      .hist-tabpane[data-htab="issues"]:not([style*="none"]) { display: grid; }
+      .hist-tabpane[data-htab="issues"] > div:empty { display: none; }
+      .hist-tabpane[data-htab="issues"] > #hist-issues-empty { grid-column: 1 / -1; }
+      .hist-tabpane[data-htab="timeline"] > .card { max-width: 900px; }
 
       /* Assign Orders: trucks two-up on the left, Unassigned stays in view on the right. */
       .board-columns { gap: 20px; }
@@ -1508,57 +1509,60 @@
            view, same split as the Packing & Production board's live view
            vs. its separate day/history fetch. -->
       <div class="admin-pane" id="admin-history" style="display:none;">
+        <!-- History in tabs like the Dashboard (build-2026-12-12-01, Shane: "windows randomly all over the place"):
+             the day picker on top, then one section at a time, each full width. -->
         <div class="card hist-summary">
           <div class="date-viewing-row">
             <label style="margin:0;">Viewing</label>
-            <input type="date" id="history-date-picker" onchange="onHistoryDateChanged()">
+            <input type="date" id="history-date-picker" onchange="onHistoryDateChanged()" style="max-width:240px;">
+            <span class="hint" style="margin:0;">Pick a past day to see its orders, trucks, timeline and issues - for today, use Dashboard.</span>
           </div>
-          <p class="hint" style="margin-top:0;">Pick a past day to see that day's trucks, orders due, and overdue warnings - for today, use Dashboard.</p>
           <!-- Archive note (build-2026-11-20-02) -->
-          <div class="hint" id="history-archive-note" style="display:none; background:#fff8e6; border:1px solid #f0d68a; border-radius:8px; padding:8px 10px; margin-bottom:10px;"></div>
-          <div id="dashboard-summary-history" style="display:flex; flex-wrap:wrap; gap:12px;"></div>
+          <div class="hint" id="history-archive-note" style="display:none; background:#fff8e6; border:1px solid #f0d68a; border-radius:8px; padding:8px 10px; margin:10px 0 0;"></div>
         </div>
-        <!-- Orders due that day - moved above the Dispatch Timeline
-             (build-2026-11-10-08): on a busy day the timeline is long, and
-             this is where you see what didn't go out. -->
-        <div class="card">
-          <h3 style="margin-top:0;" id="fulfillment-title-history">Orders due</h3>
-          <p class="hint" id="fulfillment-hint-history"></p>
-          <div id="fulfillment-summary-history" style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:14px;"></div>
-          <div id="fulfillment-drilldown-history"></div>
+        <div class="admin-nav dash-tabs sub-tabs" id="hist-tabs">
+          <button data-htab="orders" class="active" onclick="showHistTab('orders')">Orders due<span class="dash-tab-count" id="hist-tab-count-orders"></span></button>
+          <button data-htab="trucks" onclick="showHistTab('trucks')">Trucks<span class="dash-tab-count quiet" id="hist-tab-count-trucks"></span></button>
+          <button data-htab="timeline" onclick="showHistTab('timeline')">Timeline</button>
+          <button data-htab="issues" onclick="showHistTab('issues')">Issues &amp; jobs<span class="dash-tab-count quiet" id="hist-tab-count-issues"></span></button>
         </div>
-        <!-- Dispatch Timeline for this picked day (build-2026-10-27) - same
-             card as Dashboard's own (see that card's comment above), just
-             scoped to whichever day is currently picked instead of always
-             today. getDashboardForDate already computes dispatchTimeline
-             for any date, so this is purely a render-side addition - see
-             renderDashboard's own comment for the shared call. -->
-        <div class="card hist-timeline">
-          <h3 style="margin-top:0;">Dispatch Timeline</h3>
-          <p class="hint" style="margin-top:0;">How long each truck took from its first order (or trip start, for a trays/jobs-only run) to actually leaving - newest dispatch first.</p>
-          <div id="dashboard-dispatch-timeline-history"></div>
+
+        <div class="hist-tabpane" data-htab="orders">
+          <div class="card">
+            <h3 style="margin-top:0;" id="fulfillment-title-history">Orders due</h3>
+            <p class="hint" id="fulfillment-hint-history"></p>
+            <div id="fulfillment-summary-history" style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:14px;"></div>
+            <div id="fulfillment-drilldown-history"></div>
+          </div>
         </div>
-        <div class="hist-issues">
+
+        <div class="hist-tabpane" data-htab="trucks" style="display:none;">
+          <div class="card">
+            <div id="dashboard-summary-history" style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:12px;"></div>
+            <!-- Quick in-day order search (2026-09-22): a client-side filter over this day's trucks, not a server search. -->
+            <div class="row-inline">
+              <input type="text" id="history-order-search" placeholder="Search this day's trucks: order number or customer" oninput="filterHistoryOrders()">
+              <button class="btn btn-secondary" onclick="clearHistoryOrderSearch()">Clear</button>
+            </div>
+          </div>
+          <div id="dashboard-trucks-history"></div>
+        </div>
+
+        <div class="hist-tabpane" data-htab="timeline" style="display:none;">
+          <div class="card">
+            <h3 style="margin-top:0;">Dispatch Timeline</h3>
+            <p class="hint" style="margin-top:0;">How long each truck took from its first order (or trip start, for a trays/jobs-only run) to actually leaving - newest dispatch first.</p>
+            <div id="dashboard-dispatch-timeline-history"></div>
+          </div>
+        </div>
+
+        <div class="hist-tabpane hist-issues" data-htab="issues" style="display:none;">
           <div id="jobs-today-history"></div>
           <div id="packing-issues-today-history"></div>
           <div id="truck-issues-today-history"></div>
           <div id="driver-reports-today-history"></div>
+          <div class="card" id="hist-issues-empty" style="display:none;"><div class="empty" style="padding:20px;">No jobs, packing issues, truck issues or driver reports on this day.</div></div>
         </div>
-        <!-- Quick in-day order search (2026-09-22, Shane's request) - a
-             plain client-side filter over the trucks/orders already
-             fetched for the picked day below, NOT a fresh server search.
-             For finding an order on a DIFFERENT day, Dashboard's own "Find
-             an order" card (findOrderAcrossTrucks) is the one that
-             searches across every day - see filterHistoryOrders(). -->
-        <div class="card hist-full">
-          <h3 style="margin-top:0;">Search this day's orders</h3>
-          <p class="hint" style="margin-top:0;">Filters the trucks below to just the orders on this day that match - to search a different day, pick it above, or use Dashboard's "Find an order" to search every day at once.</p>
-          <div class="row-inline">
-            <input type="text" id="history-order-search" placeholder="Order number or customer" oninput="filterHistoryOrders()">
-            <button class="btn btn-secondary" onclick="clearHistoryOrderSearch()">Clear</button>
-          </div>
-        </div>
-        <div id="dashboard-trucks-history"></div>
       </div>
 
       <div class="admin-pane" id="admin-users" style="display:none;">
@@ -1719,11 +1723,11 @@
   // bottom of the login screen, so we can both confirm which version is
   // actually loaded on a device (rules cached/stale files in or out) rather
   // than guessing from behavior alone.
-  var BUILD_VERSION = 'build-2026-12-11-02';
+  var BUILD_VERSION = 'build-2026-12-12-01';
   // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every release. Open devices compare it with
   // version.json every 5 minutes and reload themselves at a quiet moment, keeping the sign-in (see siteVersionCheck_
   // at the end of this script).
-  var SITE_VERSION = '2026-12-11.2';
+  var SITE_VERSION = '2026-12-12.1';
   document.getElementById('build-version-tag').textContent = BUILD_VERSION;
 
   // Registers the service worker that makes the app installable on a phone's
@@ -6842,6 +6846,28 @@
   // it were deleted by the old 14-day clean-up before the archive existed.
   var ARCHIVE_FIRST_DAY = '2026-11-07';
 
+  // History tabs (build-2026-12-12-01). The tab stays when another day is picked.
+  var currentHistTab = 'orders';
+  var histIssueCounts = {};
+  function showHistTab(tab) {
+    currentHistTab = tab;
+    document.querySelectorAll('#hist-tabs button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-htab') === tab); });
+    document.querySelectorAll('#admin-history .hist-tabpane').forEach(function (p) { p.style.display = p.getAttribute('data-htab') === tab ? '' : 'none'; });
+    window.scrollTo(0, 0);
+  }
+  function setHistCount(id, n) {
+    var el = document.getElementById('hist-tab-count-' + id);
+    if (el) el.textContent = n ? String(n) : '';
+  }
+  function noteHistIssues(key, list) {
+    histIssueCounts[key] = (list || []).length;
+    var keys = ['jobs', 'packing', 'truck', 'reports'];
+    var total = keys.reduce(function (sum, k) { return sum + (histIssueCounts[k] || 0); }, 0);
+    setHistCount('issues', total);
+    var empty = document.getElementById('hist-issues-empty');
+    if (empty) empty.style.display = keys.every(function (k) { return k in histIssueCounts; }) && !total ? '' : 'none';
+  }
+
   function loadHistory() {
     var dateInput = document.getElementById('history-date-picker');
     var todayStr = todayDateInputValue();
@@ -6867,12 +6893,22 @@
         note.style.display = 'none';
       }
     }
-    callApi('getDashboardForDate', [dateInput.value]).then(function (data) { renderDashboard(data, '-history'); }).catch(showFatalError);
-    callApi('getOrderFulfillmentOverview', [dateInput.value]).then(function (data) { renderFulfillmentOverview(data, '-history'); }).catch(showFatalError);
-    callApi('listJobsForDate', [dateInput.value]).then(function (list) { renderJobsToday(list, '-history'); }).catch(showFatalError);
-    callApi('listPackingIssuesForDate', [dateInput.value]).then(function (list) { renderPackingIssuesToday(list, '-history'); }).catch(showFatalError);
-    callApi('listTruckIssuesForDate', [dateInput.value]).then(function (list) { renderTruckIssuesToday(list, '-history'); }).catch(showFatalError);
-    callApi('listDriverReportsForDate', [dateInput.value]).then(function (list) { renderDriverReports(list, '-history'); }).catch(ignoreUnknownAction_);
+    histIssueCounts = {};
+    showHistTab(currentHistTab);
+    callApi('getDashboardForDate', [dateInput.value]).then(function (data) {
+      renderDashboard(data, '-history');
+      setHistCount('trucks', data.summary ? data.summary.totalTrucks : 0);
+    }).catch(showFatalError);
+    callApi('getOrderFulfillmentOverview', [dateInput.value]).then(function (data) {
+      renderFulfillmentOverview(data, '-history');
+      var t = data.today || {};
+      setHistCount('orders', (t.outstandingCount || 0) + ((data.overdueWarnings || []).length));
+    }).catch(showFatalError);
+    callApi('listJobsForDate', [dateInput.value]).then(function (list) { renderJobsToday(list, '-history'); noteHistIssues('jobs', list); }).catch(showFatalError);
+    callApi('listPackingIssuesForDate', [dateInput.value]).then(function (list) { renderPackingIssuesToday(list, '-history'); noteHistIssues('packing', list); }).catch(showFatalError);
+    callApi('listTruckIssuesForDate', [dateInput.value]).then(function (list) { renderTruckIssuesToday(list, '-history'); noteHistIssues('truck', list); }).catch(showFatalError);
+    callApi('listDriverReportsForDate', [dateInput.value]).then(function (list) { renderDriverReports(list, '-history'); noteHistIssues('reports', list); })
+      .catch(function (err) { noteHistIssues('reports', []); ignoreUnknownAction_(err); });
   }
 
   // Jobs (see openAddJobModal in the truck workspace) are non-order tasks

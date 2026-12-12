@@ -2739,3 +2739,12 @@ Julian (dispatcher): a trip is loaded on one truck, then the trucks get changed 
   delivery or collection-only, truck and driver, trays dropped, empties back ("not asked (older app)" where the driver
   wasn't asked), and how many were still out after that visit. The deliveries counted in "N deliveries in a row with
   nothing collected" are shaded red with "Nothing collected". Same on the Cape Town screen.
+
+## History in tabs (build-2026-12-12-01)
+
+- Shane: "This page layout needs improvement, different windows randomly all over the place". History's cards sat in a
+  two-column grid, so a long list in one card (e.g. 52 overdue) left a big gap beside it and pushed the timeline and the
+  issues far down. History now works like the Dashboard: the day picker on top, then tabs, one section at a time, full width:
+  **Orders due** (count = outstanding + overdue) · **Trucks** (the day's truck tiles, the in-day search and the truck cards) ·
+  **Timeline** · **Issues & jobs** (jobs, packing issues, truck issues, driver reports, two-up; "nothing on this day" when
+  empty). The tab you're on stays when you pick another day. Page only, no server change.
